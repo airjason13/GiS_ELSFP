@@ -4,9 +4,11 @@
 #include "msm_cmd.h"
 #include "laser_cmd.h"
 #include "platform_log.h"
+#include "bsp_bank_swap.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
+#include <stdio.h>
 
 #define COMMAND_ARGS_MAX 8U
 #define CMD_PATH_LENGTH 3U
@@ -29,6 +31,8 @@ typedef struct {
 static void Cmd_GetSystemStatus(unsigned argc, char *const argv[]);
 static void Cmd_GetElsfpStatus(unsigned argc, char *const argv[]);
 static void Cmd_GetMsmStatus(unsigned argc, char *const argv[]);
+static void Cmd_GetBankStatus(unsigned argc, char *const argv[]);
+static void Cmd_SetBankSwap(unsigned argc, char *const argv[]);
 
 
 /* Add one row + one handler. Dispatch and help both use this table.
@@ -38,6 +42,11 @@ static const CmdEntry_t commands[] = {
     /* ==================== System Monitor ==================== */
     { "get", "system", "status", 0U, Cmd_GetSystemStatus, "", "Show all MCU status and stack watermarks" },
     { "get", "system", "version", 0U, Cmd_GetSystemVersion, "", "Show firmware version and build ID" },
+
+    /* ==================== Flash Dual Bank ==================== */
+    { "get", "bank", "status", 0U, Cmd_GetBankStatus, "", "Show active bank and swap configuration" },
+    { "set", "bank", "swap", 0U, Cmd_SetBankSwap, "", "Execute hardware Bank swap and reboot" },
+    { "flash", "bank", "swap", 0U, Cmd_SetBankSwap, "", "Alias: Execute hardware Bank swap and reboot" },
 
     /* Verb   Target   Field     Values  Handler             Value help  Description */
     /* ==================== ELSFP Status ==================== */
@@ -192,6 +201,60 @@ static void Cmd_GetMsmStatus(unsigned argc, char *const argv[])
     (void)argc;
     (void)argv;
     MsmCmd_Status();
+}
+
+/**
+ * @brief  CLI handler to display current Dual-Bank Flash status.
+ * @note   [GiS Dual-Bank Feature]:
+ *         Queries active CPU execution bank (mapped to 0x0800_0000) and inactive
+ *         background staging bank (mapped to 0x0804_0000), as well as hardware
+ *         Option Status register (FLASH_OPTSR_CUR).
+ * @param  argc Argument count (unused)
+ * @param  argv Argument array (unused)
+ */
+static void Cmd_GetBankStatus(unsigned argc, char *const argv[])
+{
+    (void)argc;
+    (void)argv;
+    const uint32_t active = BSP_BankSwap_GetActiveBank();
+    const uint32_t inactive = BSP_BankSwap_GetInactiveBank();
+    const bool swapped = BSP_BankSwap_IsSwapped();
+
+    debug_printf("\r\n=== STM32H533 Dual-Bank Flash Status ===\r\n");
+    debug_printf("  Active Execution Bank  : Bank %lu (Mapped @ 0x08000000)\r\n", (unsigned long)active);
+    debug_printf("  Inactive Staging Bank  : Bank %lu (Mapped @ 0x08040000)\r\n", (unsigned long)inactive);
+    debug_printf("  Hardware SWAP_BANK Bit : %u (%s)\r\n",
+                 swapped ? 1U : 0U,
+                 swapped ? "Bank 2 Active (Swapped)" : "Bank 1 Active (Default)");
+    debug_printf("  FLASH_OPTSR_CUR Raw    : 0x%08lX\r\n", (unsigned long)FLASH->OPTSR_CUR);
+    debug_printf("========================================\r\n");
+}
+
+/**
+ * @brief  CLI handler to initiate hardware Option Byte Bank Swap.
+ * @note   [GiS Dual-Bank Feature]:
+ *         Calls BSP_BankSwap_ToggleAndReboot() to invert FLASH_OPTSR_SWAP_BANK and
+ *         reload option bytes, causing an immediate hardware reset into the other bank.
+ * @param  argc Argument count (unused)
+ * @param  argv Argument array (unused)
+ */
+static void Cmd_SetBankSwap(unsigned argc, char *const argv[])
+{
+    (void)argc;
+    (void)argv;
+    const uint32_t current_bank = BSP_BankSwap_GetActiveBank();
+    const uint32_t target_bank  = BSP_BankSwap_GetInactiveBank();
+
+    debug_printf("[CMD] Requesting Bank Swap: Bank %lu -> Bank %lu...\r\n",
+                 (unsigned long)current_bank, (unsigned long)target_bank);
+    debug_printf("[CMD] Reloading Option Bytes and triggering hardware reboot...\r\n");
+
+    /* Flush serial transmission buffer so user receives full confirmation before reset */
+    (void)fflush(stdout);
+
+    HAL_StatusTypeDef status = BSP_BankSwap_ToggleAndReboot();
+    /* If execution reaches here, swap failed */
+    debug_printf("[CMD] Bank swap failed with HAL error: %d\r\n", (int)status);
 }
 
 void CommandParser_Parse(const char *line)

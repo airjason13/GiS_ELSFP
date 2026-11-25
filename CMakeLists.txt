@@ -32,7 +32,6 @@ add_compile_definitions(
     STM32H533xx
     USE_HAL_DRIVER
     USE_NUCLEO_64
-    USE_NUCLEO_H533RE
 )
 
 # Generate version header before compilation

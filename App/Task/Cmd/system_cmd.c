@@ -74,6 +74,8 @@ void SystemCmd_Status(void)
 }
 
 
+#include "bsp_bank_swap.h"
+
 void Cmd_GetSystemVersion(unsigned argc, char *const argv[])
 {
     (void)argc;
@@ -81,4 +83,6 @@ void Cmd_GetSystemVersion(unsigned argc, char *const argv[])
     debug_printf("[CMD] Firmware Version: %s\r\n", FIRMWARE_VERSION);
     debug_printf("[CMD] Build ID: %s\r\n", FIRMWARE_BUILD_ID);
     debug_printf("[CMD] Build Time: %s\r\n", FIRMWARE_BUILD_TIME);
+    debug_printf("[CMD] Running on: Bank %lu (Mapped @ 0x08000000)\r\n",
+                 (unsigned long)BSP_BankSwap_GetActiveBank());
 }
