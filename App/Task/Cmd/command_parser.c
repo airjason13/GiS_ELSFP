@@ -8,9 +8,11 @@
 #include "bsp_mode_switch.h"
 #include "bsp_i3c_gpdma.h"
 #include "bsp_i2c_slave.h"
+#include "cmis_regmap.h"
 #include "stm32h5xx_hal.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 
@@ -75,6 +77,22 @@ static void Cmd_GetI3cStatus(unsigned argc, char *const argv[]);
 * memo: None
 **********************************************************************************/
 static void Cmd_SetBusMode(unsigned argc, char *const argv[]);
+/******************************************************************************
+* Function : Cmd_GetCmisTelemetry
+* Arthur: Venom
+* Purpose: CLI handler prototype to display live CMIS 5.4 module telemetry and lane measurements
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
+static void Cmd_GetCmisTelemetry(unsigned argc, char *const argv[]);
+/******************************************************************************
+* Function : Cmd_GetCmisPage
+* Arthur: Venom
+* Purpose: CLI handler prototype to dump 128B CMIS memory page or 256B active shadow window
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
+static void Cmd_GetCmisPage(unsigned argc, char *const argv[]);
 
 
 /* Add one row + one handler. Dispatch and help both use this table.
@@ -94,6 +112,10 @@ static const CmdEntry_t commands[] = {
     { "get", "clock", "status", 0U, Cmd_GetClockStatus, "", "Show SYSCLK, HCLK, and PCLK frequencies" },
     { "get", "i3c", "status", 0U, Cmd_GetI3cStatus, "", "Show MIPI I3C/I2C dynamic address and bus status" },
     { "set", "bus", "mode", 1U, Cmd_SetBusMode, "<i3c|i2c>", "Switch PB6/PB7 bus mode (I3C or I2C)" },
+
+    /* ==================== CMIS 5.4 Diagnostic ==================== */
+    { "get", "cmis", "telemetry", 0U, Cmd_GetCmisTelemetry, "", "Show CMIS 5.4 live telemetry and laser channels" },
+    { "get", "cmis", "page", 1U, Cmd_GetCmisPage, "<0|00|01|02|10|9f|all>", "Dump CMIS 128B page or full 256B shadow window" },
 
     /* Verb   Target   Field     Values  Handler             Value help  Description */
     /* ==================== ELSFP Status ==================== */
@@ -417,6 +439,98 @@ static void Cmd_SetBusMode(unsigned argc, char *const argv[])
     } else {
         debug_printf("[CMD] Unknown mode: '%s'. Options: <i3c|i2c>\r\n", argv[0]);
     }
+}
+
+/******************************************************************************
+* Function : Cmd_GetCmisTelemetry
+* Arthur: Venom
+* Purpose: CLI handler to display live CMIS 5.4 module telemetry and lane measurements
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
+static void Cmd_GetCmisTelemetry(unsigned argc, char *const argv[])
+{
+    (void)argc;
+    (void)argv;
+    uint8_t *shadow = cmis_regmap_get_shadow_window();
+    uint8_t active_mask = cmis_regmap_get_laser_active_mask();
+    uint8_t txdis_mask = cmis_regmap_get_txdis_mask();
+    cmis_module_state_t state = cmis_regmap_get_module_state();
+
+    int16_t temp_raw = (int16_t)((shadow[CMIS_REG_TEMP_MSB] << 8) | shadow[CMIS_REG_TEMP_LSB]);
+    float temp_c = (float)temp_raw / 256.0f;
+
+    uint16_t vcc_raw = (uint16_t)((shadow[CMIS_REG_VCC_MSB] << 8) | shadow[CMIS_REG_VCC_LSB]);
+    float vcc_v = (float)vcc_raw / 10000.0f;
+
+    debug_printf("\r\n=== CMIS 5.4 Live Telemetry & Control ===\r\n");
+    debug_printf("  Module State   : 0x%02X (%s)\r\n", (unsigned)state,
+                 state == CMIS_MODULE_STATE_READY ? "READY" :
+                 state == CMIS_MODULE_STATE_LOW_PWR ? "LOW_PWR" :
+                 state == CMIS_MODULE_STATE_PWR_UP ? "PWR_UP" : "OTHER");
+    debug_printf("  Module Temp    : %.2f C (Raw: 0x%04X)\r\n", temp_c, (unsigned)temp_raw);
+    debug_printf("  Supply Vcc     : %.4f V (Raw: 0x%04X)\r\n", vcc_v, (unsigned)vcc_raw);
+    debug_printf("  TxDisable Mask : 0x%02X (Page 02h Reg 0x82)\r\n", txdis_mask);
+    debug_printf("  Laser Active   : 0x%02X (Lower Page Reg 0x1A)\r\n", active_mask);
+    debug_printf("  Active Page    : 0x%02X\r\n", cmis_regmap_get_active_page());
+    debug_printf("\r\n  Lane | Active | TxPower (0.1uW) | TxPower (mW) | TxBias (2uA) | TxBias (mA)\r\n");
+    debug_printf("  -----+--------+-----------------+--------------+--------------+------------\r\n");
+
+    for (uint8_t ch = 0; ch < 8; ch++) {
+        uint16_t pwr_0_1uW = 0;
+        uint16_t bias_2uA = 0;
+        cmis_regmap_get_lane_telemetry(ch, &pwr_0_1uW, &bias_2uA);
+        bool is_active = (active_mask & (1U << ch)) != 0;
+        float pwr_mw = (float)pwr_0_1uW * 0.0001f;
+        float bias_ma = (float)bias_2uA * 0.002f;
+
+        debug_printf("   %u   |   %s  |      %5u      |    %6.3f    |     %5u    |   %6.2f\r\n",
+                     (unsigned)ch,
+                     is_active ? "ON " : "OFF",
+                     (unsigned)pwr_0_1uW, pwr_mw,
+                     (unsigned)bias_2uA, bias_ma);
+    }
+}
+
+/******************************************************************************
+* Function : Cmd_GetCmisPage
+* Arthur: Venom
+* Purpose: CLI handler to dump 128B CMIS memory page or 256B active shadow window
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
+static void Cmd_GetCmisPage(unsigned argc, char *const argv[])
+{
+    if (argc < 1U || argv[0] == NULL) {
+        debug_printf("[CMD] Usage: get cmis page <0|00|01|02|10|9f|all>\r\n");
+        return;
+    }
+    uint16_t page = 0xFFFF;
+    if (strcmp(argv[0], "0") == 0 || strcmp(argv[0], "00h") == 0 || strcmp(argv[0], "lower") == 0) {
+        page = 0x00;
+    } else if (strcmp(argv[0], "00") == 0 || strcmp(argv[0], "p0") == 0 || strcmp(argv[0], "info") == 0) {
+        page = 0x100;
+    } else if (strcmp(argv[0], "01") == 0 || strcmp(argv[0], "1") == 0 || strcmp(argv[0], "caps") == 0) {
+        page = 0x101;
+    } else if (strcmp(argv[0], "02") == 0 || strcmp(argv[0], "2") == 0 || strcmp(argv[0], "ctrl") == 0) {
+        page = 0x102;
+    } else if (strcmp(argv[0], "10") == 0 || strcmp(argv[0], "16") == 0 || strcmp(argv[0], "lane") == 0) {
+        page = 0x110;
+    } else if (strcmp(argv[0], "9f") == 0 || strcmp(argv[0], "9F") == 0 || strcmp(argv[0], "cdb") == 0) {
+        page = 0x19F;
+    } else if (strcmp(argv[0], "all") == 0 || strcmp(argv[0], "shadow") == 0 || strcmp(argv[0], "256") == 0) {
+        page = 0xFFFF;
+    } else {
+        unsigned long val = strtoul(argv[0], NULL, 0);
+        if (val == 0) page = 0x00;
+        else if (val == 0x100 || val == 0x00) page = 0x100;
+        else if (val == 0x101 || val == 0x01) page = 0x101;
+        else if (val == 0x102 || val == 0x02) page = 0x102;
+        else if (val == 0x110 || val == 0x10) page = 0x110;
+        else if (val == 0x19F || val == 0x9F) page = 0x19F;
+        else page = 0xFFFF;
+    }
+    cmis_regmap_dump_page(page);
 }
 
 void CommandParser_Parse(const char *line)

@@ -6,6 +6,7 @@
   */
 #include "bsp_i3c_gpdma.h"
 #include "bsp_mode_switch.h"
+#include "app_events.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -430,6 +431,9 @@ void bsp_i3c_gpdma_ev_irq_handler(void) {
                 s_last_write_reg = s_current_reg;
                 s_last_write_len = w_len;
                 s_write_event_flag = true;
+
+                /* Notify Host Management Task that Master wrote new configuration */
+                AppEvents_Notify(APP_TASK_HOST, HOST_EVT_BUS_WRITE);
 
                 s_current_reg = (s_current_reg + w_len) & 0xFF;
                 bsp_i3c_preload_tx_fifo(s_current_reg);

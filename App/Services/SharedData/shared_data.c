@@ -1,5 +1,6 @@
 #include "shared_data.h"
 #include "platform_rtos.h"
+#include "cmsis_os2.h"
 #include <stddef.h>
 
 #define SHARED_LOCK_TIMEOUT_MS 10U
@@ -31,6 +32,25 @@ bool SharedData_UpdateLaserMeasured(uint8_t lane, const LaserTelemetry_t *value)
         return false;
     }
     shared.laser[lane].measured = *value;
+    ++shared.revision;
+    return PlatformMutex_Unlock(shared_mutex);
+}
+
+/******************************************************************************
+* Function : SharedData_UpdateAllLaserMeasured
+* Arthur: Venom
+* Purpose: Update measured optical power and bias telemetry for all 8 lanes under one lock
+* parameter: const LaserTelemetry_t samples[LASER_LANE_COUNT] -> bool
+* memo: None
+**********************************************************************************/
+bool SharedData_UpdateAllLaserMeasured(const LaserTelemetry_t samples[LASER_LANE_COUNT])
+{
+    if (samples == NULL || !PlatformMutex_Lock(shared_mutex, SHARED_LOCK_TIMEOUT_MS)) {
+        return false;
+    }
+    for (unsigned lane = 0; lane < LASER_LANE_COUNT; ++lane) {
+        shared.laser[lane].measured = samples[lane];
+    }
     ++shared.revision;
     return PlatformMutex_Unlock(shared_mutex);
 }
@@ -113,6 +133,29 @@ bool SharedData_SetLaserRequestedEnable(uint8_t lane_mask, bool enable)
     for (unsigned lane=0; lane<LASER_LANE_COUNT; ++lane) {
         if ((lane_mask & (1U<<lane))==0U) { continue; }
         shared.laser[lane].requested.enable=enable;
+    }
+    ++shared.revision;
+    return PlatformMutex_Unlock(shared_mutex);
+}
+
+/******************************************************************************
+* Function : SharedData_SetLaserActualEnable
+* Arthur: Venom
+* Purpose: Update confirmed operating status for multiple laser lanes under one lock
+* parameter: uint8_t lane_mask, bool enable -> bool
+* memo: None
+**********************************************************************************/
+bool SharedData_SetLaserActualEnable(uint8_t lane_mask, bool enable)
+{
+    if (lane_mask == 0U) { return false; }
+    if (!PlatformMutex_Lock(shared_mutex, SHARED_LOCK_TIMEOUT_MS)) { return false; }
+    uint32_t now = osKernelGetTickCount();
+    for (unsigned lane = 0; lane < LASER_LANE_COUNT; ++lane) {
+        if ((lane_mask & (1U << lane)) == 0U) { continue; }
+        shared.laser[lane].actual.enabled = enable;
+        shared.laser[lane].actual.apc_active = enable;
+        shared.laser[lane].actual.sample_tick = now;
+        shared.laser[lane].actual.valid = true;
     }
     ++shared.revision;
     return PlatformMutex_Unlock(shared_mutex);

@@ -2,6 +2,9 @@
 #include "global_def.h"
 #include "dispatcher.h"
 #include "bsp_mode_switch.h"
+#include "cmis_regmap.h"
+#include "laser_task.h"
+#include <stdio.h>
 
 /******************************************************************************
 * Function : HostMgmtTask_Run
@@ -15,15 +18,41 @@ void HostMgmtTask_Run(void *argument)
     (void)argument;
     static AppTaskRuntime_t ctx;
     uint32_t pending = 0U;
+    static uint32_t s_cmd_seq = 1U;
+    static uint8_t s_last_txdis = 0xFF; /* Default power-on: all 8 channels disabled */
+
     for (;;) {
-        /* Process deferred bus mode handover requests (I3C <-> I2C) */
+        /* 1. Process deferred bus mode handover requests (I3C <-> I2C) */
         bsp_mode_switch_process();
 
+        /* 2. Process inter-task request dispatcher and result mailboxes */
         Dispatcher_Process();
         pending |= ctx.events;
+
+        /* 3. Handle Host Bus Write events (e.g. Host writes Page 02h Reg 0x82 TxDisable) */
+        if ((pending & HOST_EVT_BUS_WRITE) != 0U) {
+            uint8_t current_txdis = cmis_regmap_get_txdis_mask();
+            if (current_txdis != s_last_txdis) {
+                uint8_t diff = current_txdis ^ s_last_txdis;
+                uint8_t en_mask = (~current_txdis) & diff;
+                uint8_t dis_mask = current_txdis & diff;
+
+                if (dis_mask != 0U) {
+                    debug_printf("[HOST] Bus write: Disabling channels mask 0x%02X\r\n", dis_mask);
+                    LaserTask_SetEnable(dis_mask, false, APP_TASK_HOST, s_cmd_seq++);
+                    s_last_txdis |= dis_mask;
+                } else if (en_mask != 0U) {
+                    debug_printf("[HOST] Bus write: Enabling channels mask 0x%02X\r\n", en_mask);
+                    LaserTask_SetEnable(en_mask, true, APP_TASK_HOST, s_cmd_seq++);
+                    s_last_txdis &= ~en_mask;
+                }
+            }
+            pending &= ~HOST_EVT_BUS_WRITE;
+        }
+
+        /* 4. Read system shared snapshot and update CMIS 5.4 Shadow Memory */
         if (AppTask_ReadSnapshot(&ctx)) {
-            /* Independent branches: multiple event bits may arrive together.
-             * Failed snapshots retain pending events for retry on next cycle. */
+            /* Independent event notifications from sub-tasks */
             if ((pending & HOST_EVT_FAULT) != 0U) {
                 debug_printf("[HOST] Safety sync: valid=%u fault=0x%08" PRIx32 "\r\n",
                     (unsigned)ctx.snapshot.fault.valid, ctx.snapshot.fault.latched_bits);
@@ -38,10 +67,70 @@ void HostMgmtTask_Run(void *argument)
                 debug_printf("[HOST] MSM sync: state=%" PRIu32 "\r\n",
                     ctx.snapshot.module.state);
             }
-            /* TODO: map current state/results into CMIS Register Shadow. */
+
+            /* --- Map SharedData into CMIS 5.4 Shadow Window --- */
+
+            /* (A) Module Temperature from TEC Telemetry (0x0E-0x0F) */
+            float temp_c = 25.0f;
+            if (ctx.snapshot.tec.valid) {
+                temp_c = (float)ctx.snapshot.tec.temperature_mdegC / 1000.0f;
+            }
+
+            /* (B) Module Supply Voltage (0x10-0x11, nominal 3.3V) */
+            float vcc_volts = 3.3f;
+
+            /* (C) 8-Channel Optical Power & Laser Bias Telemetry (Page 10h) */
+            uint16_t opt_power_0_1uW[LASER_LANE_COUNT] = {0};
+            uint16_t bias_2uA[LASER_LANE_COUNT] = {0};
+            uint8_t laser_active_mask = 0U;
+
+            for (uint8_t ch = 0; ch < LASER_LANE_COUNT; ch++) {
+                if (ctx.snapshot.laser[ch].actual.valid && ctx.snapshot.laser[ch].actual.enabled) {
+                    laser_active_mask |= (1U << ch);
+                }
+                if (ctx.snapshot.laser[ch].measured.valid) {
+                    /* Optical power: SharedData is uW; CMIS 5.4 unit is 0.1 uW (multiply by 10) */
+                    int32_t pwr = ctx.snapshot.laser[ch].measured.optical_power_uW * 10;
+                    if (pwr < 0) pwr = 0;
+                    if (pwr > 65535) pwr = 65535;
+                    opt_power_0_1uW[ch] = (uint16_t)pwr;
+
+                    /* Bias current: SharedData is uA; CMIS 5.4 unit is 2 uA (divide by 2) */
+                    int32_t bias = ctx.snapshot.laser[ch].measured.bias_uA / 2;
+                    if (bias < 0) bias = 0;
+                    if (bias > 65535) bias = 65535;
+                    bias_2uA[ch] = (uint16_t)bias;
+                }
+            }
+
+            /* Push updated telemetry to Lower Page & Upper Page 10h */
+            cmis_regmap_update_telemetry(temp_c, vcc_volts, opt_power_0_1uW, bias_2uA);
+
+            /* Synchronize Lower Page 0x1A Laser Active Status Mask for Host Readback */
+            cmis_regmap_set_laser_active_mask(laser_active_mask);
+
+            /* Synchronize CMIS Module State in Lower Page Byte 3 */
+            if (ctx.snapshot.module.valid) {
+                if (laser_active_mask != 0U) {
+                    cmis_regmap_set_module_state(CMIS_MODULE_STATE_READY);
+                } else {
+                    cmis_regmap_set_module_state(CMIS_MODULE_STATE_LOW_PWR);
+                }
+            }
+
+            /* Synchronize Fault Flags in Lower Page Byte 8 */
+            if (ctx.snapshot.fault.valid && ctx.snapshot.fault.latched_bits != 0U) {
+                cmis_regmap_set_interrupt(CMIS_INT_FLAG_MODULE_FAULT, true);
+            } else {
+                cmis_regmap_set_interrupt(CMIS_INT_FLAG_MODULE_FAULT, false);
+            }
+
             pending = 0U;
         }
+
         AppTask_PublishStatus(&ctx, APP_TASK_HOST);
-        AppTask_WaitEvents(&ctx, HOST_EVT_ALL, 100U);
+
+        /* 50ms periodic sampling & event-driven wait */
+        AppTask_WaitEvents(&ctx, HOST_EVT_ALL, 50U);
     }
 }

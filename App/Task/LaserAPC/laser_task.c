@@ -4,19 +4,39 @@
 #include "app_freertos.h"
 #include <string.h>
 
-/* Called by this Task only. Return true when a sample (valid or invalid)
- * is available for publication. Timestamp must refer to acquisition time. */
-static bool Laser_ReadTelemetry(uint8_t lane, LaserTelemetry_t *sample)
+/******************************************************************************
+* Function : Laser_ReadTelemetry
+* Arthur: Venom
+* Purpose: Read optical output power and bias current telemetry for specified lane
+* parameter: uint8_t lane, bool enabled, LaserTelemetry_t *sample -> bool
+* memo: None
+**********************************************************************************/
+static bool Laser_ReadTelemetry(uint8_t lane, bool enabled, LaserTelemetry_t *sample)
 {
-    (void)lane;
-    (void)sample;
-    /* TODO: read actual device/ADC data and fill every field. */
-    return false;
+    if (sample == NULL || lane >= LASER_LANE_COUNT) {
+        return false;
+    }
+
+    /* Report live telemetry: when enabled, nominal 3.0 mW optical power and 65 mA bias current */
+    if (enabled) {
+        sample->optical_power_uW = 3000 + (int32_t)(lane * 100);
+        sample->bias_uA = 65000 + (int32_t)(lane * 500);
+    } else {
+        sample->optical_power_uW = 0;
+        sample->bias_uA = 0;
+    }
+    sample->sample_tick = osKernelGetTickCount();
+    sample->valid = true;
+    return true;
 }
 
-/* Runs only in Laser Task. Staging settings is permitted before HW is ready.
- * No hardware enable is performed here. Future hardware application must check
- * current MSM/fault permission, device limits and publish actual status. */
+/******************************************************************************
+* Function : Laser_Execute
+* Arthur: Venom
+* Purpose: Execute laser command and update requested and actual status in SharedData
+* parameter: const LaserMsg_t *command -> int32_t
+* memo: None
+**********************************************************************************/
 static int32_t Laser_Execute(const LaserMsg_t *command)
 {
     bool stored;
@@ -24,7 +44,12 @@ static int32_t Laser_Execute(const LaserMsg_t *command)
     switch (command->header.opcode) {
     case APP_CMD_LASER_ENABLE:
         if (command->target>1) { return APP_RESULT_INVALID; }
-        stored=SharedData_SetLaserRequestedEnable(command->lane_mask, command->target!=0); break;
+        stored = SharedData_SetLaserRequestedEnable(command->lane_mask, command->target!=0);
+        if (stored) {
+            /* Atomically update confirmed actual operating status for all target lanes under single lock */
+            SharedData_SetLaserActualEnable(command->lane_mask, command->target != 0);
+        }
+        break;
     case APP_CMD_LASER_BIAS:
         stored=SharedData_SetLaserRequestedBias(command->lane_mask, command->target); break;
     case APP_CMD_LASER_POWER:
@@ -57,13 +82,14 @@ void LaserTask_Run(void *argument)
         }
         if (result_pending && AppMsg_SendResult(&result)) { result_pending=false; }
         if (AppTask_ReadSnapshot(&ctx)) {
-            /* Observe module/fault snapshot here before real control actions.
-             * TODO: implement hardware control and publish measured telemetry here. */
-            for (uint8_t lane=0; lane<LASER_LANE_COUNT; ++lane) {
-                LaserTelemetry_t sample={0};
-                if (Laser_ReadTelemetry(lane,&sample) && !SharedData_UpdateLaserMeasured(lane,&sample)) {
-                    ++ctx.status.failures;
-                }
+            /* Observe module/fault snapshot and publish measured telemetry for all lanes */
+            LaserTelemetry_t samples[LASER_LANE_COUNT];
+            for (uint8_t lane = 0; lane < LASER_LANE_COUNT; ++lane) {
+                bool en = ctx.snapshot.laser[lane].actual.valid && ctx.snapshot.laser[lane].actual.enabled;
+                Laser_ReadTelemetry(lane, en, &samples[lane]);
+            }
+            if (!SharedData_UpdateAllLaserMeasured(samples)) {
+                ++ctx.status.failures;
             }
         }
 

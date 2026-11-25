@@ -8,6 +8,7 @@
   */
 #include "bsp_i2c_slave.h"
 #include "bsp_mode_switch.h"
+#include "app_events.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -163,6 +164,9 @@ void bsp_i2c_slave_ev_irq_handler(void) {
         /* If bytes were written by Master, commit to CMIS shadow persistence */
         if (s_write_len > 0) {
             cmis_regmap_commit_write(s_write_start_reg, s_write_len);
+
+            /* Notify Host Management Task of I2C bus write event */
+            AppEvents_Notify(APP_TASK_HOST, HOST_EVT_BUS_WRITE);
 
             /* Check for Protocol Upgrade Trigger (e.g. Write 0x3C to Reg 0x7C) */
             if (s_write_start_reg <= MODE_SWITCH_I3C_UPGRADE_REG &&

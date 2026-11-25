@@ -12,7 +12,10 @@
 #define APP_EVT_COMMAND    (1UL << 6)
 #define MSM_EVT_INPUT      (1UL << 5)
 
-#define HOST_EVT_ALL (HOST_EVT_CMD | HOST_EVT_RESULT | HOST_EVT_STATUS | HOST_EVT_FAULT | APP_EVT_MODULE)
+/* Event flag triggered by I3C/I2C ISR when Host finishes Master Write transaction */
+#define HOST_EVT_BUS_WRITE (1UL << 7)
+
+#define HOST_EVT_ALL (HOST_EVT_CMD | HOST_EVT_RESULT | HOST_EVT_STATUS | HOST_EVT_FAULT | APP_EVT_MODULE | HOST_EVT_BUS_WRITE)
 #define MSM_EVT_ALL (APP_EVT_MODULE | MSM_EVT_INPUT | HOST_EVT_FAULT)
 #define APP_TASK_BIT(id) (1UL << (id))
 #define APP_OTHER_TASKS(id) (((1UL << APP_TASK_COUNT) - 1UL) & ~APP_TASK_BIT(id))

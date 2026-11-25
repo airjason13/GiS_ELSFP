@@ -100,7 +100,8 @@ void cmis_regmap_init(void) {
     /* ---------------- Upper Page 02h (Module Control) Setup ---------------- */
     s_page_02_ctrl[CMIS_REG_LOWPWR_OVERRIDE - 0x80] = 0x00;
     s_page_02_ctrl[CMIS_REG_SOFT_RESET - 0x80]      = 0x00;
-    s_page_02_ctrl[CMIS_REG_TXDIS_MASK - 0x80]      = 0x00;
+    /* Default: all 8 optical channels disabled until Host enables them */
+    s_page_02_ctrl[CMIS_REG_TXDIS_MASK - 0x80]      = 0xFF;
 
     /* Build Initial Continuous Shadow Window */
     memcpy(&s_active_shadow_window[0], s_lower_page, 128);
@@ -224,13 +225,17 @@ void cmis_regmap_update_telemetry(float temp_c, float vcc_volts,
     s_active_shadow_window[CMIS_REG_VCC_MSB] = s_lower_page[CMIS_REG_VCC_MSB];
     s_active_shadow_window[CMIS_REG_VCC_LSB] = s_lower_page[CMIS_REG_VCC_LSB];
 
-    /* Update Page 10h telemetry */
+    /* Update Page 10h telemetry according to OIF-CMIS-05.4 Table 8-16 */
     if (opt_power_uW && ldd_current_mA) {
+        /* Bytes 0x80..0x8F (Offset 0..15 in Page 10h): 8 Channels Tx Optical Power (0.1 uW LSB) */
         for (int ch = 0; ch < 8; ch++) {
-            s_page_10_lane[ch * 4 + 0] = (uint8_t)(opt_power_uW[ch] >> 8);
-            s_page_10_lane[ch * 4 + 1] = (uint8_t)(opt_power_uW[ch] & 0xFF);
-            s_page_10_lane[ch * 4 + 2] = (uint8_t)(ldd_current_mA[ch] >> 8);
-            s_page_10_lane[ch * 4 + 3] = (uint8_t)(ldd_current_mA[ch] & 0xFF);
+            s_page_10_lane[ch * 2 + 0] = (uint8_t)(opt_power_uW[ch] >> 8);
+            s_page_10_lane[ch * 2 + 1] = (uint8_t)(opt_power_uW[ch] & 0xFF);
+        }
+        /* Bytes 0x90..0x9F (Offset 16..31 in Page 10h): 8 Channels Tx Laser Bias Current (2 uA LSB) */
+        for (int ch = 0; ch < 8; ch++) {
+            s_page_10_lane[16 + ch * 2 + 0] = (uint8_t)(ldd_current_mA[ch] >> 8);
+            s_page_10_lane[16 + ch * 2 + 1] = (uint8_t)(ldd_current_mA[ch] & 0xFF);
         }
         if (s_active_upper_page == CMIS_PAGE_10_LANE_MON) {
             memcpy(&s_active_shadow_window[128], s_page_10_lane, 128);
@@ -313,3 +318,68 @@ void cmis_regmap_dump_page(uint16_t page_num) {
         printf("\r\n");
     }
 }
+
+/******************************************************************************
+* Function : cmis_regmap_set_laser_active_mask
+* Arthur: Venom
+* Purpose: Update 8-channel laser active status mask in Lower Page 0x1A
+* parameter: uint8_t active_mask -> void
+* memo: None
+**********************************************************************************/
+void cmis_regmap_set_laser_active_mask(uint8_t active_mask) {
+    /* Synchronize both persistent lower page storage and linear shadow window */
+    s_lower_page[CMIS_REG_LASER_ACTIVE_MASK] = active_mask;
+    s_active_shadow_window[CMIS_REG_LASER_ACTIVE_MASK] = active_mask;
+}
+
+/******************************************************************************
+* Function : cmis_regmap_get_laser_active_mask
+* Arthur: Venom
+* Purpose: Get 8-channel laser active status mask from Lower Page 0x1A
+* parameter: void -> uint8_t
+* memo: None
+**********************************************************************************/
+uint8_t cmis_regmap_get_laser_active_mask(void) {
+    return s_lower_page[CMIS_REG_LASER_ACTIVE_MASK];
+}
+
+/******************************************************************************
+* Function : cmis_regmap_get_txdis_mask
+* Arthur: Venom
+* Purpose: Read channel TxDisable mask from Upper Page 02h (0x82)
+* parameter: void -> uint8_t
+* memo: None
+**********************************************************************************/
+uint8_t cmis_regmap_get_txdis_mask(void) {
+    return s_page_02_ctrl[CMIS_REG_TXDIS_MASK - 0x80];
+}
+
+/******************************************************************************
+* Function : cmis_regmap_get_lowpwr_override
+* Arthur: Venom
+* Purpose: Read LowPwr Override request from Upper Page 02h (0x80)
+* parameter: void -> uint8_t
+* memo: None
+**********************************************************************************/
+uint8_t cmis_regmap_get_lowpwr_override(void) {
+    return s_page_02_ctrl[CMIS_REG_LOWPWR_OVERRIDE - 0x80];
+}
+
+/******************************************************************************
+* Function : cmis_regmap_get_lane_telemetry
+* Arthur: Venom
+* Purpose: Read 16-bit optical power and laser bias for specified lane from Page 10h
+* parameter: uint8_t lane, uint16_t *pwr_0_1uW, uint16_t *bias_2uA -> bool
+* memo: None
+**********************************************************************************/
+bool cmis_regmap_get_lane_telemetry(uint8_t lane, uint16_t *pwr_0_1uW, uint16_t *bias_2uA) {
+    if (lane >= 8) return false;
+    if (pwr_0_1uW) {
+        *pwr_0_1uW = (uint16_t)((s_page_10_lane[lane * 2] << 8) | s_page_10_lane[lane * 2 + 1]);
+    }
+    if (bias_2uA) {
+        *bias_2uA = (uint16_t)((s_page_10_lane[16 + lane * 2] << 8) | s_page_10_lane[16 + lane * 2 + 1]);
+    }
+    return true;
+}
+

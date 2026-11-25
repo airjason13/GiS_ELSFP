@@ -65,6 +65,10 @@ typedef enum {
 #define CMIS_REG_SOFT_RESET          0x81  /* Write 0x01 = Software Reset */
 #define CMIS_REG_TXDIS_MASK          0x82  /* Bitmask: 1 = Disable channel */
 
+/* Upper Page 10h (Lane Telemetry) Offsets - OIF-CMIS-05.4 Table 8-16 */
+#define CMIS_REG_PAGE10_OPT_PWR_BASE 0x80  /* 8 channels, 2 bytes each (0.1 uW LSB) */
+#define CMIS_REG_PAGE10_BIAS_BASE    0x90  /* 8 channels, 2 bytes each (2 uA LSB) */
+
 /* Upper Page 9Fh (CDB) Offsets */
 #define CMIS_REG_CDB_CMD_MSB         0x80
 #define CMIS_REG_CDB_CMD_LSB         0x81
@@ -162,6 +166,51 @@ void cmis_regmap_set_interrupt(uint8_t flag, bool active);
 * memo: None
 **********************************************************************************/
 void cmis_regmap_dump_page(uint16_t page_num);
+
+/******************************************************************************
+* Function : cmis_regmap_set_laser_active_mask
+* Arthur: Venom
+* Purpose: Update 8-channel laser active status mask in Lower Page 0x1A
+* parameter: uint8_t active_mask -> void
+* memo: None
+**********************************************************************************/
+void cmis_regmap_set_laser_active_mask(uint8_t active_mask);
+
+/******************************************************************************
+* Function : cmis_regmap_get_laser_active_mask
+* Arthur: Venom
+* Purpose: Get 8-channel laser active status mask from Lower Page 0x1A
+* parameter: void -> uint8_t
+* memo: None
+**********************************************************************************/
+uint8_t cmis_regmap_get_laser_active_mask(void);
+
+/******************************************************************************
+* Function : cmis_regmap_get_txdis_mask
+* Arthur: Venom
+* Purpose: Read channel TxDisable mask from Upper Page 02h (0x82)
+* parameter: void -> uint8_t
+* memo: None
+**********************************************************************************/
+uint8_t cmis_regmap_get_txdis_mask(void);
+
+/******************************************************************************
+* Function : cmis_regmap_get_lowpwr_override
+* Arthur: Venom
+* Purpose: Read LowPwr Override request from Upper Page 02h (0x80)
+* parameter: void -> uint8_t
+* memo: None
+**********************************************************************************/
+uint8_t cmis_regmap_get_lowpwr_override(void);
+
+/******************************************************************************
+* Function : cmis_regmap_get_lane_telemetry
+* Arthur: Venom
+* Purpose: Read 16-bit optical power and laser bias for specified lane from Page 10h
+* parameter: uint8_t lane, uint16_t *pwr_0_1uW, uint16_t *bias_2uA -> bool
+* memo: None
+**********************************************************************************/
+bool cmis_regmap_get_lane_telemetry(uint8_t lane, uint16_t *pwr_0_1uW, uint16_t *bias_2uA);
 
 #ifdef __cplusplus
 }

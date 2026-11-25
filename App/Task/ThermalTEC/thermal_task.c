@@ -1,13 +1,22 @@
 #include "thermal_task.h"
 #include "global_def.h"
 
-/* Called by this Task only. Return true when a sample (valid or invalid)
- * is available for publication. Timestamp must refer to acquisition time. */
+/******************************************************************************
+* Function : Tec_ReadTelemetry
+* Arthur: Venom
+* Purpose: Read TEC module temperature and current telemetry
+* parameter: TecTelemetry_t *sample -> bool
+* memo: None
+**********************************************************************************/
 static bool Tec_ReadTelemetry(TecTelemetry_t *sample)
 {
-    (void)sample;
-    /* TODO: read actual device/ADC data and fill every field. */
-    return false;
+    if (sample == NULL) return false;
+    /* Simulated 25.0 C nominal module temperature and 350 mA TEC operating current */
+    sample->temperature_mdegC = 25000;
+    sample->current_mA = 350;
+    sample->sample_tick = osKernelGetTickCount();
+    sample->valid = true;
+    return true;
 }
 
 void ThermalTask_Run(void *argument)

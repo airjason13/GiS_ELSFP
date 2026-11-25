@@ -100,8 +100,10 @@ bool SharedData_UpdateCommandResult(AppTaskId_t owner, const ControlResultMsg_t 
 bool SharedData_UpdateTask(AppTaskId_t owner, const TaskSharedStatus_t *value);
 bool SharedData_UpdateModule(const ModuleStatus_t *value);
 bool SharedData_UpdateLaserMeasured(uint8_t lane, const LaserTelemetry_t *value);
+bool SharedData_UpdateAllLaserMeasured(const LaserTelemetry_t samples[LASER_LANE_COUNT]);
 /* Laser Task only: atomic configuration field updates after queue dispatch. */
 bool SharedData_SetLaserRequestedEnable(uint8_t lane_mask, bool enable);
+bool SharedData_SetLaserActualEnable(uint8_t lane_mask, bool enable);
 bool SharedData_SetLaserRequestedBias(uint8_t lane_mask, int32_t bias_uA);
 bool SharedData_SetLaserRequestedPower(uint8_t lane_mask, int32_t power_uW);
 bool SharedData_SetLaserRequestedApc(uint8_t lane_mask, bool enable);
