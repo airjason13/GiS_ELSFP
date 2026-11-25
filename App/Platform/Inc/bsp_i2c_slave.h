@@ -27,34 +27,58 @@ extern "C" {
 #define I2C1_GPIO_PORT               GPIOB
 #define I2C1_GPIO_AF                 GPIO_AF4_I2C1
 
-/**
- * @brief Initialize and start I2C1 peripheral in Slave mode at address 0x50 on PB6/PB7.
- */
+/******************************************************************************
+* Function : bsp_i2c_slave_init
+* Arthur: Venom
+* Purpose: Initialize and start I2C1 peripheral in Slave mode at address 0x50 on PB6/PB7
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_i2c_slave_init(void);
 
-/**
- * @brief Disable I2C1 peripheral and interrupts before handoff to I3C1.
- */
+/******************************************************************************
+* Function : bsp_i2c_slave_stop
+* Arthur: Venom
+* Purpose: Disable I2C1 peripheral and interrupts before handoff to I3C1
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_i2c_slave_stop(void);
 
-/**
- * @brief I2C1 Event Interrupt Service Routine.
- */
+/******************************************************************************
+* Function : bsp_i2c_slave_ev_irq_handler
+* Arthur: Venom
+* Purpose: I2C1 Event Interrupt Service Routine for address matching, RX/TX, and STOP events
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_i2c_slave_ev_irq_handler(void);
 
-/**
- * @brief I2C1 Error Interrupt Service Routine.
- */
+/******************************************************************************
+* Function : bsp_i2c_slave_er_irq_handler
+* Arthur: Venom
+* Purpose: I2C1 Error Interrupt Service Routine for bus error and arbitration loss handling
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_i2c_slave_er_irq_handler(void);
 
-/**
- * @brief Get total bytes received from I2C Host.
- */
+/******************************************************************************
+* Function : bsp_i2c_slave_get_rx_count
+* Arthur: Venom
+* Purpose: Get total bytes received from I2C Host
+* parameter: void -> uint32_t
+* memo: None
+**********************************************************************************/
 uint32_t bsp_i2c_slave_get_rx_count(void);
 
-/**
- * @brief Get total bytes transmitted to I2C Host.
- */
+/******************************************************************************
+* Function : bsp_i2c_slave_get_tx_count
+* Arthur: Venom
+* Purpose: Get total bytes transmitted to I2C Host
+* parameter: void -> uint32_t
+* memo: None
+**********************************************************************************/
 uint32_t bsp_i2c_slave_get_tx_count(void);
 
 #ifdef __cplusplus

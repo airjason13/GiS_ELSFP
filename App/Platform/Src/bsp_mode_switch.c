@@ -16,6 +16,13 @@ static volatile bus_mode_t s_current_mode = BUS_MODE_I3C;
 static volatile bool s_switch_to_i2c_pending = false;
 static volatile bool s_switch_to_i3c_pending = false;
 
+/******************************************************************************
+* Function : bsp_mode_switch_init
+* Arthur: Venom
+* Purpose: Initialize mode switcher and start in initial_mode
+* parameter: bus_mode_t initial_mode -> void
+* memo: None
+**********************************************************************************/
 void bsp_mode_switch_init(bus_mode_t initial_mode) {
     if (initial_mode == BUS_MODE_I2C) {
         bsp_mode_switch_to_i2c();
@@ -24,6 +31,13 @@ void bsp_mode_switch_init(bus_mode_t initial_mode) {
     }
 }
 
+/******************************************************************************
+* Function : bsp_mode_switch_to_i2c
+* Arthur: Venom
+* Purpose: Immediately switch PB6/PB7 hardware to I2C1 Slave (0x50)
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_mode_switch_to_i2c(void) {
     /* 1. Stop I3C1 if active */
     bsp_i3c_gpdma_stop();
@@ -48,6 +62,13 @@ void bsp_mode_switch_to_i2c(void) {
     fflush(stdout);
 }
 
+/******************************************************************************
+* Function : bsp_mode_switch_to_i3c
+* Arthur: Venom
+* Purpose: Immediately switch PB6/PB7 hardware to I3C1 Target (LISTEN Mode)
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_mode_switch_to_i3c(void) {
     /* 1. Stop I2C1 if active */
     bsp_i2c_slave_stop();
@@ -78,18 +99,46 @@ void bsp_mode_switch_to_i3c(void) {
     fflush(stdout);
 }
 
+/******************************************************************************
+* Function : bsp_mode_switch_request_i2c
+* Arthur: Venom
+* Purpose: Asynchronously request switch to I2C (callable from I3C RSTDAA ISR)
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_mode_switch_request_i2c(void) {
     s_switch_to_i2c_pending = true;
 }
 
+/******************************************************************************
+* Function : bsp_mode_switch_request_i3c
+* Arthur: Venom
+* Purpose: Asynchronously request switch to I3C (callable from I2C Reg 0x7C write ISR)
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_mode_switch_request_i3c(void) {
     s_switch_to_i3c_pending = true;
 }
 
+/******************************************************************************
+* Function : bsp_mode_switch_get_current_mode
+* Arthur: Venom
+* Purpose: Get currently active bus mode (BUS_MODE_I3C or BUS_MODE_I2C)
+* parameter: void -> bus_mode_t
+* memo: None
+**********************************************************************************/
 bus_mode_t bsp_mode_switch_get_current_mode(void) {
     return s_current_mode;
 }
 
+/******************************************************************************
+* Function : bsp_mode_switch_process
+* Arthur: Venom
+* Purpose: Main loop state machine processing for deferred ISR mode switch requests
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_mode_switch_process(void) {
     if (s_switch_to_i2c_pending) {
         s_switch_to_i2c_pending = false;

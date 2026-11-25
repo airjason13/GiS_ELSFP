@@ -32,45 +32,49 @@
 extern "C" {
 #endif
 
-/**
- * @brief  Queries which physical Flash Bank is currently mapped to 0x0800_0000 (Active Bank).
- * @return 1 if Physical Bank 1 is currently active (FLASH_OPTSR_SWAP_BANK == 0).
- *         2 if Physical Bank 2 is currently active (FLASH_OPTSR_SWAP_BANK == 1).
- */
+/******************************************************************************
+* Function : BSP_BankSwap_GetActiveBank
+* Arthur: Venom
+* Purpose: Queries which physical Flash Bank is currently mapped to 0x0800_0000 (Active Bank)
+* parameter: void -> uint32_t (1: Physical Bank 1 active, 2: Physical Bank 2 active)
+* memo: None
+**********************************************************************************/
 uint32_t BSP_BankSwap_GetActiveBank(void);
 
-/**
- * @brief  Queries which physical Flash Bank is currently mapped to 0x0804_0000 (Inactive Bank).
- * @return 2 if Bank 1 is active (target for background staging is Physical Bank 2).
- *         1 if Bank 2 is active (target for background staging is Physical Bank 1).
- */
+/******************************************************************************
+* Function : BSP_BankSwap_GetInactiveBank
+* Arthur: Venom
+* Purpose: Queries which physical Flash Bank is currently mapped to 0x0804_0000 (Inactive Bank)
+* parameter: void -> uint32_t (1: Physical Bank 1 inactive, 2: Physical Bank 2 inactive)
+* memo: None
+**********************************************************************************/
 uint32_t BSP_BankSwap_GetInactiveBank(void);
 
-/**
- * @brief  Gets the base memory address of the inactive bank for background flashing/OTA.
- * @note   Regardless of which bank is currently active, the inactive bank is always accessed
- *         through the fixed alias window starting at 0x0804_0000.
- * @return 0x08040000UL
- */
+/******************************************************************************
+* Function : BSP_BankSwap_GetInactiveBaseAddress
+* Arthur: Venom
+* Purpose: Gets the base memory address of the inactive bank for background flashing/OTA
+* parameter: void -> uint32_t (0x08040000UL)
+* memo: None
+**********************************************************************************/
 uint32_t BSP_BankSwap_GetInactiveBaseAddress(void);
 
-/**
- * @brief  Checks whether the hardware Bank Swap bit is currently asserted.
- * @return true if SWAP_BANK bit is 1 (Bank 2 active), false if SWAP_BANK is 0 (Bank 1 active).
- */
+/******************************************************************************
+* Function : BSP_BankSwap_IsSwapped
+* Arthur: Venom
+* Purpose: Checks whether the hardware Bank Swap bit is currently asserted
+* parameter: void -> bool (true: Bank 2 active, false: Bank 1 active)
+* memo: None
+**********************************************************************************/
 bool BSP_BankSwap_IsSwapped(void);
 
-/**
- * @brief  Toggles the FLASH_OPTSR_SWAP_BANK option bit and performs hardware reload.
- * @note   Execution steps:
- *         1. Unlocks Flash and Option Bytes registers.
- *         2. Reads current Option Byte configuration.
- *         3. Inverts the SWAP_BANK bit (OB_SWAP_BANK_ENABLE <-> OB_SWAP_BANK_DISABLE).
- *         4. Writes the new value to FLASH_OPTSR_PRG.
- *         5. Calls HAL_FLASH_OB_Launch() which asserts OPTSTART.
- *         6. System automatically triggers Option Byte reload and resets the core.
- * @return HAL status code if error occurs before reload. Does not return if reload succeeds.
- */
+/******************************************************************************
+* Function : BSP_BankSwap_ToggleAndReboot
+* Arthur: Venom
+* Purpose: Toggles the FLASH_OPTSR_SWAP_BANK option bit and performs hardware reload to reboot
+* parameter: void -> HAL_StatusTypeDef (returns HAL status if error before reboot)
+* memo: None
+**********************************************************************************/
 HAL_StatusTypeDef BSP_BankSwap_ToggleAndReboot(void);
 
 #ifdef __cplusplus

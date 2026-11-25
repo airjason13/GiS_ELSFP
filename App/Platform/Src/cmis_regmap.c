@@ -21,6 +21,13 @@ __attribute__((aligned(4))) static uint8_t s_active_shadow_window[CMIS_SHADOW_WI
 
 static uint8_t s_active_upper_page = CMIS_PAGE_00_INFO;
 
+/******************************************************************************
+* Function : get_page_storage
+* Arthur: Venom
+* Purpose: Internal helper to resolve storage pointer for requested CMIS page
+* parameter: uint8_t page -> uint8_t *
+* memo: None
+**********************************************************************************/
 static uint8_t *get_page_storage(uint8_t page) {
     switch (page) {
         case CMIS_PAGE_00_INFO:     return s_page_00_info;
@@ -32,6 +39,13 @@ static uint8_t *get_page_storage(uint8_t page) {
     }
 }
 
+/******************************************************************************
+* Function : cmis_regmap_init
+* Arthur: Venom
+* Purpose: Initialize all CMIS register pages and build initial 256B Shadow Window
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_init(void) {
     memset(s_lower_page, 0, sizeof(s_lower_page));
     memset(s_page_00_info, 0, sizeof(s_page_00_info));
@@ -94,14 +108,35 @@ void cmis_regmap_init(void) {
     s_active_upper_page = CMIS_PAGE_00_INFO;
 }
 
+/******************************************************************************
+* Function : cmis_regmap_get_shadow_window
+* Arthur: Venom
+* Purpose: Get pointer to continuous 256-Byte Active Shadow Window for GPDMA
+* parameter: void -> uint8_t *
+* memo: None
+**********************************************************************************/
 uint8_t *cmis_regmap_get_shadow_window(void) {
     return s_active_shadow_window;
 }
 
+/******************************************************************************
+* Function : cmis_regmap_get_active_page
+* Arthur: Venom
+* Purpose: Get the currently active Upper Page index
+* parameter: void -> uint8_t
+* memo: None
+**********************************************************************************/
 uint8_t cmis_regmap_get_active_page(void) {
     return s_active_upper_page;
 }
 
+/******************************************************************************
+* Function : cmis_regmap_set_active_page
+* Arthur: Venom
+* Purpose: Set active Upper Page index and refresh Upper 128B of Shadow Window
+* parameter: uint8_t page -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_set_active_page(uint8_t page) {
     /* 1. Save currently active upper 128B back into persistent storage */
     uint8_t *cur_storage = get_page_storage(s_active_upper_page);
@@ -117,15 +152,36 @@ void cmis_regmap_set_active_page(uint8_t page) {
     memcpy(&s_active_shadow_window[128], new_storage, 128);
 }
 
+/******************************************************************************
+* Function : cmis_regmap_set_module_state
+* Arthur: Venom
+* Purpose: Set current module state in register map
+* parameter: cmis_module_state_t state -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_set_module_state(cmis_module_state_t state) {
     s_lower_page[CMIS_REG_MODULE_STATE] = (uint8_t)state;
     s_active_shadow_window[CMIS_REG_MODULE_STATE] = (uint8_t)state;
 }
 
+/******************************************************************************
+* Function : cmis_regmap_get_module_state
+* Arthur: Venom
+* Purpose: Get current module state from register map
+* parameter: void -> cmis_module_state_t
+* memo: None
+**********************************************************************************/
 cmis_module_state_t cmis_regmap_get_module_state(void) {
     return (cmis_module_state_t)s_active_shadow_window[CMIS_REG_MODULE_STATE];
 }
 
+/******************************************************************************
+* Function : cmis_regmap_commit_write
+* Arthur: Venom
+* Purpose: Synchronize written bytes from Shadow Window back into CMIS page storage
+* parameter: uint8_t reg_offset, uint16_t len -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_commit_write(uint8_t reg_offset, uint16_t len) {
     for (uint16_t i = 0; i < len; i++) {
         uint8_t reg = (reg_offset + i) & 0xFF;
@@ -146,6 +202,13 @@ void cmis_regmap_commit_write(uint8_t reg_offset, uint16_t len) {
     }
 }
 
+/******************************************************************************
+* Function : cmis_regmap_update_telemetry
+* Arthur: Venom
+* Purpose: Update telemetry data in Lower Page and Upper Page 10h
+* parameter: float temp_c, float vcc_volts, const uint16_t opt_power_uW[8], const uint16_t ldd_current_mA[8] -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_update_telemetry(float temp_c, float vcc_volts,
                                   const uint16_t opt_power_uW[8],
                                   const uint16_t ldd_current_mA[8]) {
@@ -175,6 +238,13 @@ void cmis_regmap_update_telemetry(float temp_c, float vcc_volts,
     }
 }
 
+/******************************************************************************
+* Function : cmis_regmap_set_interrupt
+* Arthur: Venom
+* Purpose: Set or clear a global interrupt flag in Lower Page Byte 8
+* parameter: uint8_t flag, bool active -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_set_interrupt(uint8_t flag, bool active) {
     if (active) {
         s_lower_page[CMIS_REG_INT_FLAGS] |= flag;
@@ -184,6 +254,13 @@ void cmis_regmap_set_interrupt(uint8_t flag, bool active) {
     s_active_shadow_window[CMIS_REG_INT_FLAGS] = s_lower_page[CMIS_REG_INT_FLAGS];
 }
 
+/******************************************************************************
+* Function : cmis_regmap_dump_page
+* Arthur: Venom
+* Purpose: Dump the contents of a specified page for diagnostic console display
+* parameter: uint16_t page_num -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_dump_page(uint16_t page_num) {
     const uint8_t *buf = NULL;
     const char *name = "Unknown";

@@ -26,6 +26,13 @@ extern "C" {
 
 /* Call once during startup, after kernel initialization and before tasks run.
  * Returns 0 on success, -1 on failure. Disabled logging is a successful no-op. */
+/******************************************************************************
+* Function : PlatformLog_Init
+* Arthur: Venom
+* Purpose: Initialize platform logging mutex and disable stdout buffering for unbuffered UART output
+* parameter: void -> int (0: success, -1: error)
+* memo: None
+**********************************************************************************/
 int PlatformLog_Init(void);
 /* Task-only character output, serialized with debug_printf; follows log switch. */
 int send_char(char ch);

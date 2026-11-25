@@ -57,6 +57,13 @@ TIM_HandleTypeDef htim3;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
+/******************************************************************************
+* Function : SystemClock_Config
+* Arthur: Venom
+* Purpose: Configure STM32H533 core clock tree to 250 MHz PLL (VOS0, Flash 5WS, PCLK1 250MHz)
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void SystemClock_Config(void);
 static void MPU_Config(void);
 static void MX_GPIO_Init(void);
@@ -162,29 +169,13 @@ int main(void)
   /* USER CODE END 3 */
 }
 
-/**
-  * @brief System Clock Configuration
-  *        Upgrades STM32H533 core frequency to 250 MHz (VOS0 Overdrive).
-  *
-  * Architectural Decisions & Parameters:
-  *   - Voltage Scale: PWR_REGULATOR_VOLTAGE_SCALE0 (Required for 250MHz operation)
-  *   - Clock Source  : HSI 64 MHz internal RC oscillator
-  *   - PLL1 Config   : M=16 (Input 4 MHz to VCO)
-  *                     N=125 (VCO output 500 MHz, within wide range 192~836 MHz)
-  *                     P=2   (SYSCLK = 500 MHz / 2 = 250 MHz)
-  *                     Q=2   (250 MHz)
-  *                     R=2   (250 MHz)
-  *   - Bus Dividers  : AHB DIV1 (HCLK = 250 MHz)
-  *                     APB1 DIV1 (PCLK1 = 250 MHz)
-  *                     APB2 DIV1 (PCLK2 = 250 MHz)
-  *                     APB3 DIV1 (PCLK3 = 250 MHz)
-  *   - Flash Latency : FLASH_LATENCY_5 (Required for 250 MHz @ VOS0)
-  *   - Flash Delay   : FLASH_PROGRAMMING_DELAY_2 (168 MHz ~ 250 MHz range)
-  *   - Kernel Clocks : I3C1 -> PCLK1 (250 MHz, enables high-accuracy 12.5M/3.0M SDR sampling)
-  *                     I2C1 -> PCLK1 (250 MHz)
-  *
-  * @retval None
-  */
+/******************************************************************************
+* Function : SystemClock_Config
+* Arthur: Venom
+* Purpose: Configure STM32H533 core clock tree to 250 MHz PLL (VOS0, Flash 5WS, PCLK1 250MHz)
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};

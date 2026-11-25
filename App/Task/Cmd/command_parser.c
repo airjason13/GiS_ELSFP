@@ -35,10 +35,45 @@ typedef struct {
 static void Cmd_GetSystemStatus(unsigned argc, char *const argv[]);
 static void Cmd_GetElsfpStatus(unsigned argc, char *const argv[]);
 static void Cmd_GetMsmStatus(unsigned argc, char *const argv[]);
+/******************************************************************************
+* Function : Cmd_GetBankStatus
+* Arthur: Venom
+* Purpose: CLI handler prototype to display current Flash Bank status and hardware swap bit
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_GetBankStatus(unsigned argc, char *const argv[]);
+/******************************************************************************
+* Function : Cmd_SetBankSwap
+* Arthur: Venom
+* Purpose: CLI handler prototype to trigger hardware Flash Bank swap and system reboot
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_SetBankSwap(unsigned argc, char *const argv[]);
+/******************************************************************************
+* Function : Cmd_GetClockStatus
+* Arthur: Venom
+* Purpose: CLI handler prototype to display current system clock tree frequencies
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_GetClockStatus(unsigned argc, char *const argv[]);
+/******************************************************************************
+* Function : Cmd_GetI3cStatus
+* Arthur: Venom
+* Purpose: CLI handler prototype to display current MIPI I3C and Legacy I2C subsystem status
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_GetI3cStatus(unsigned argc, char *const argv[]);
+/******************************************************************************
+* Function : Cmd_SetBusMode
+* Arthur: Venom
+* Purpose: CLI handler prototype to switch between MIPI I3C and Legacy I2C bus modes
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_SetBusMode(unsigned argc, char *const argv[]);
 
 
@@ -224,6 +259,13 @@ static void Cmd_GetMsmStatus(unsigned argc, char *const argv[])
  * @param  argc Argument count (unused)
  * @param  argv Argument array (unused)
  */
+/******************************************************************************
+* Function : Cmd_GetBankStatus
+* Arthur: Venom
+* Purpose: CLI handler to display current Flash Bank status and hardware swap bit
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_GetBankStatus(unsigned argc, char *const argv[])
 {
     (void)argc;
@@ -250,6 +292,13 @@ static void Cmd_GetBankStatus(unsigned argc, char *const argv[])
  * @param  argc Argument count (unused)
  * @param  argv Argument array (unused)
  */
+/******************************************************************************
+* Function : Cmd_SetBankSwap
+* Arthur: Venom
+* Purpose: CLI handler to trigger hardware Flash Bank swap and system reboot
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_SetBankSwap(unsigned argc, char *const argv[])
 {
     (void)argc;
@@ -274,6 +323,13 @@ static void Cmd_SetBankSwap(unsigned argc, char *const argv[])
  * @note   Verifies that Cortex-M33 is running at 250MHz (VOS0 Overdrive)
  *         and that APB1/2/3 peripheral buses are running at expected rates.
  */
+/******************************************************************************
+* Function : Cmd_GetClockStatus
+* Arthur: Venom
+* Purpose: CLI handler to display current system clock tree frequencies (SYSCLK, HCLK, PCLK)
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_GetClockStatus(unsigned argc, char *const argv[])
 {
     (void)argc;
@@ -301,6 +357,13 @@ static void Cmd_GetClockStatus(unsigned argc, char *const argv[])
  * @brief  CLI handler to display current MIPI I3C and Legacy I2C subsystem status.
  * @note   Shows current physical bus mode, assigned dynamic address, and transfer statistics.
  */
+/******************************************************************************
+* Function : Cmd_GetI3cStatus
+* Arthur: Venom
+* Purpose: CLI handler to display current MIPI I3C and Legacy I2C subsystem status
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_GetI3cStatus(unsigned argc, char *const argv[])
 {
     (void)argc;
@@ -332,6 +395,13 @@ static void Cmd_GetI3cStatus(unsigned argc, char *const argv[])
  * @param  argc Argument count (must be >= 1)
  * @param  argv[0] "i3c" or "i2c"
  */
+/******************************************************************************
+* Function : Cmd_SetBusMode
+* Arthur: Venom
+* Purpose: CLI handler to switch between MIPI I3C and Legacy I2C bus modes
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 static void Cmd_SetBusMode(unsigned argc, char *const argv[])
 {
     if (argc < 1U || argv[0] == NULL) {

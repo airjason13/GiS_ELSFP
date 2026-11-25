@@ -196,46 +196,61 @@ void USART2_IRQHandler(void)
   PlatformUartIrq_Handler();
 }
 
-/**
-  * @brief  This function handles I3C1 Event interrupt.
-  *         Dispatches to bsp_i3c_gpdma_ev_irq_handler for RXFNE, FCF, DAUPD, RST.
-  */
+/******************************************************************************
+* Function : I3C1_EV_IRQHandler
+* Arthur: Venom
+* Purpose: Handle I3C1 Event interrupt and dispatch to bsp_i3c_gpdma_ev_irq_handler
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void I3C1_EV_IRQHandler(void)
 {
   bsp_i3c_gpdma_ev_irq_handler();
 }
 
-/**
-  * @brief  This function handles I3C1 Error interrupt.
-  *         Dispatches to bsp_i3c_gpdma_er_irq_handler to handle SER errors and FIFO recovery.
-  */
+/******************************************************************************
+* Function : I3C1_ER_IRQHandler
+* Arthur: Venom
+* Purpose: Handle I3C1 Error interrupt and dispatch to bsp_i3c_gpdma_er_irq_handler
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void I3C1_ER_IRQHandler(void)
 {
   bsp_i3c_gpdma_er_irq_handler();
 }
 
-/**
-  * @brief  This function handles I2C1 Event interrupt.
-  *         Dispatches to bsp_i2c_slave_ev_irq_handler for ADDR, RXNE, TXIS, STOP handling.
-  */
+/******************************************************************************
+* Function : I2C1_EV_IRQHandler
+* Arthur: Venom
+* Purpose: Handle I2C1 Event interrupt and dispatch to bsp_i2c_slave_ev_irq_handler
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void I2C1_EV_IRQHandler(void)
 {
   bsp_i2c_slave_ev_irq_handler();
 }
 
-/**
-  * @brief  This function handles I2C1 Error interrupt.
-  *         Dispatches to bsp_i2c_slave_er_irq_handler for bus error / arbitration loss.
-  */
+/******************************************************************************
+* Function : I2C1_ER_IRQHandler
+* Arthur: Venom
+* Purpose: Handle I2C1 Error interrupt and dispatch to bsp_i2c_slave_er_irq_handler
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void I2C1_ER_IRQHandler(void)
 {
   bsp_i2c_slave_er_irq_handler();
 }
 
-/**
-  * @brief  This function handles GPDMA1 Channel 0 interrupt.
-  *         Used for I3C TX streaming (>16 Bytes burst read).
-  */
+/******************************************************************************
+* Function : GPDMA1_Channel0_IRQHandler
+* Arthur: Venom
+* Purpose: Handle GPDMA1 Channel 0 interrupt and dispatch to bsp_i3c_gpdma_tx_dma_irq_handler
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void GPDMA1_Channel0_IRQHandler(void)
 {
   bsp_i3c_gpdma_tx_dma_irq_handler();

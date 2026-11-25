@@ -6,6 +6,13 @@
 
 static osMutexId_t log_mutex;
 
+/******************************************************************************
+* Function : PlatformLog_Init
+* Arthur: Venom
+* Purpose: Initialize platform logging mutex and disable stdout buffering for unbuffered UART output
+* parameter: void -> int (0: success, -1: error)
+* memo: None
+**********************************************************************************/
 int PlatformLog_Init(void)
 {
     static const osMutexAttr_t attributes = {
@@ -62,6 +69,13 @@ int PlatformLog_Printf(const char *format, ...)
     return 0;
 }
 
+/******************************************************************************
+* Function : PlatformLog_Init
+* Arthur: Venom
+* Purpose: Initialize platform logging mutex and disable stdout buffering for unbuffered UART output
+* parameter: void -> int (0: success, -1: error)
+* memo: None
+**********************************************************************************/
 int PlatformLog_Init(void)
 {
     return 0; /* No logging mutex is needed when output is disabled. */

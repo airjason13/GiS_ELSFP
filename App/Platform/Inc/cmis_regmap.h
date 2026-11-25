@@ -71,59 +71,96 @@ typedef enum {
 #define CMIS_REG_CDB_STATUS          0x82  /* 0x01: Success, 0x02: Busy, 0x03: Fail */
 #define CMIS_REG_CDB_ERRCODE         0x83
 
-/**
- * @brief Initialize all CMIS register pages and build the initial 256B Shadow Window.
- */
+/******************************************************************************
+* Function : cmis_regmap_init
+* Arthur: Venom
+* Purpose: Initialize all CMIS register pages and build initial 256B Shadow Window
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_init(void);
 
-/**
- * @brief Get pointer to the continuous 256-Byte Active Shadow Window for GPDMA.
- * @return 32-bit aligned pointer to active 256 bytes memory space.
- */
+/******************************************************************************
+* Function : cmis_regmap_get_shadow_window
+* Arthur: Venom
+* Purpose: Get pointer to continuous 256-Byte Active Shadow Window for GPDMA
+* parameter: void -> uint8_t *
+* memo: None
+**********************************************************************************/
 uint8_t *cmis_regmap_get_shadow_window(void);
 
-/**
- * @brief Get the currently active Upper Page index.
- */
+/******************************************************************************
+* Function : cmis_regmap_get_active_page
+* Arthur: Venom
+* Purpose: Get the currently active Upper Page index
+* parameter: void -> uint8_t
+* memo: None
+**********************************************************************************/
 uint8_t cmis_regmap_get_active_page(void);
 
-/**
- * @brief Set the active Upper Page index and refresh Upper 128B of Shadow Window.
- */
+/******************************************************************************
+* Function : cmis_regmap_set_active_page
+* Arthur: Venom
+* Purpose: Set active Upper Page index and refresh Upper 128B of Shadow Window
+* parameter: uint8_t page -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_set_active_page(uint8_t page);
 
-/**
- * @brief Set current module state in register map.
- */
+/******************************************************************************
+* Function : cmis_regmap_set_module_state
+* Arthur: Venom
+* Purpose: Set current module state in register map
+* parameter: cmis_module_state_t state -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_set_module_state(cmis_module_state_t state);
 
-/**
- * @brief Get current module state from register map.
- */
+/******************************************************************************
+* Function : cmis_regmap_get_module_state
+* Arthur: Venom
+* Purpose: Get current module state from register map
+* parameter: void -> cmis_module_state_t
+* memo: None
+**********************************************************************************/
 cmis_module_state_t cmis_regmap_get_module_state(void);
 
-/**
- * @brief Synchronize written bytes from Shadow Window back into CMIS page storage.
- * @param reg_offset Starting register offset (0x00 ~ 0xFF)
- * @param len Number of bytes written
- */
+/******************************************************************************
+* Function : cmis_regmap_commit_write
+* Arthur: Venom
+* Purpose: Synchronize written bytes from Shadow Window back into CMIS page storage
+* parameter: uint8_t reg_offset, uint16_t len -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_commit_write(uint8_t reg_offset, uint16_t len);
 
-/**
- * @brief Update telemetry data in Lower Page and Upper Page 10h.
- */
+/******************************************************************************
+* Function : cmis_regmap_update_telemetry
+* Arthur: Venom
+* Purpose: Update telemetry data in Lower Page and Upper Page 10h
+* parameter: float temp_c, float vcc_volts, const uint16_t opt_power_uW[8], const uint16_t ldd_current_mA[8] -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_update_telemetry(float temp_c, float vcc_volts,
                                   const uint16_t opt_power_uW[8],
                                   const uint16_t ldd_current_mA[8]);
 
-/**
- * @brief Set or clear a global interrupt flag in Lower Page Byte 8.
- */
+/******************************************************************************
+* Function : cmis_regmap_set_interrupt
+* Arthur: Venom
+* Purpose: Set or clear a global interrupt flag in Lower Page Byte 8
+* parameter: uint8_t flag, bool active -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_set_interrupt(uint8_t flag, bool active);
 
-/**
- * @brief Dump the contents of a specified page for diagnostic console display.
- */
+/******************************************************************************
+* Function : cmis_regmap_dump_page
+* Arthur: Venom
+* Purpose: Dump the contents of a specified page for diagnostic console display
+* parameter: uint16_t page_num -> void
+* memo: None
+**********************************************************************************/
 void cmis_regmap_dump_page(uint16_t page_num);
 
 #ifdef __cplusplus

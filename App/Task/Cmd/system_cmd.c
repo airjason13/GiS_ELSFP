@@ -76,6 +76,13 @@ void SystemCmd_Status(void)
 
 #include "bsp_bank_swap.h"
 
+/******************************************************************************
+* Function : Cmd_GetSystemVersion
+* Arthur: Venom
+* Purpose: CLI handler to display firmware version, build ID, build time, and active bank
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: None
+**********************************************************************************/
 void Cmd_GetSystemVersion(unsigned argc, char *const argv[])
 {
     (void)argc;

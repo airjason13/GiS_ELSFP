@@ -23,6 +23,13 @@ static volatile bool     s_is_first_byte = true;
 static volatile uint32_t s_rx_bytes_total = 0;
 static volatile uint32_t s_tx_bytes_total = 0;
 
+/******************************************************************************
+* Function : bsp_i2c_slave_init
+* Arthur: Venom
+* Purpose: Initialize and start I2C1 peripheral in Slave mode at address 0x50 on PB6/PB7
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_i2c_slave_init(void) {
     /* 1. Clocks */
     __HAL_RCC_I2C1_CLK_ENABLE();
@@ -76,12 +83,26 @@ void bsp_i2c_slave_init(void) {
     printf("[I2C1] Slave Active on PB6/PB7 (Addr: 0x%02X @ 400kHz)\r\n", I2C1_SLAVE_ADDRESS_7BIT);
 }
 
+/******************************************************************************
+* Function : bsp_i2c_slave_stop
+* Arthur: Venom
+* Purpose: Disable I2C1 peripheral and interrupts before handoff to I3C1
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_i2c_slave_stop(void) {
     HAL_NVIC_DisableIRQ(I2C1_EV_IRQn);
     HAL_NVIC_DisableIRQ(I2C1_ER_IRQn);
     LL_I2C_Disable(I2C1);
 }
 
+/******************************************************************************
+* Function : bsp_i2c_slave_ev_irq_handler
+* Arthur: Venom
+* Purpose: I2C1 Event Interrupt Service Routine for address matching, RX/TX, and STOP events
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_i2c_slave_ev_irq_handler(void) {
     uint8_t *shadow = cmis_regmap_get_shadow_window();
 
@@ -155,6 +176,13 @@ void bsp_i2c_slave_ev_irq_handler(void) {
     }
 }
 
+/******************************************************************************
+* Function : bsp_i2c_slave_er_irq_handler
+* Arthur: Venom
+* Purpose: I2C1 Error Interrupt Service Routine for bus error and arbitration loss handling
+* parameter: void -> void
+* memo: None
+**********************************************************************************/
 void bsp_i2c_slave_er_irq_handler(void) {
     if (LL_I2C_IsActiveFlag_BERR(I2C1)) {
         LL_I2C_ClearFlag_BERR(I2C1);
@@ -168,10 +196,24 @@ void bsp_i2c_slave_er_irq_handler(void) {
     SET_BIT(I2C1->ISR, I2C_ISR_TXE);
 }
 
+/******************************************************************************
+* Function : bsp_i2c_slave_get_rx_count
+* Arthur: Venom
+* Purpose: Get total bytes received from I2C Host
+* parameter: void -> uint32_t
+* memo: None
+**********************************************************************************/
 uint32_t bsp_i2c_slave_get_rx_count(void) {
     return s_rx_bytes_total;
 }
 
+/******************************************************************************
+* Function : bsp_i2c_slave_get_tx_count
+* Arthur: Venom
+* Purpose: Get total bytes transmitted to I2C Host
+* parameter: void -> uint32_t
+* memo: None
+**********************************************************************************/
 uint32_t bsp_i2c_slave_get_tx_count(void) {
     return s_tx_bytes_total;
 }

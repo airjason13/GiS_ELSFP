@@ -77,19 +77,13 @@ __attribute__((weak)) int _read(int file, char *ptr, int len)
   return len;
 }
 
-/**
- * @brief  Redirects standard output stream (printf) to target hardware UART.
- * @note   [GiS Optimization]:
- *         By default, newlib's _write calls __io_putchar in a loop for each character,
- *         which creates significant HAL function call overhead and can lead to UART TX
- *         race conditions or high CPU utilization.
- *         Here we bypass __io_putchar and invoke HAL_UART_Transmit directly to send the
- *         entire buffer in a single block over hcom_uart[COM1] (ST-Link Virtual COM Port).
- * @param  file File descriptor (unused, typically 1 for stdout, 2 for stderr)
- * @param  ptr  Pointer to data buffer to be transmitted
- * @param  len  Number of bytes to transmit
- * @return Number of bytes actually written
- */
+/******************************************************************************
+* Function : _write
+* Arthur: Venom
+* Purpose: Redirect standard output stream (printf) directly to target hardware UART in a single block
+* parameter: int file, char *ptr, int len -> int (number of bytes written)
+* memo: None
+**********************************************************************************/
 __attribute__((weak)) int _write(int file, char *ptr, int len)
 {
   (void)file;

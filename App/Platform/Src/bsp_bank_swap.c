@@ -18,6 +18,13 @@
 #include "platform_log.h"
 #include <stdio.h>
 
+/******************************************************************************
+* Function : BSP_BankSwap_GetActiveBank
+* Arthur: Venom
+* Purpose: Queries which physical Flash Bank is currently mapped to 0x0800_0000 (Active Bank)
+* parameter: void -> uint32_t (1: Physical Bank 1 active, 2: Physical Bank 2 active)
+* memo: None
+**********************************************************************************/
 uint32_t BSP_BankSwap_GetActiveBank(void)
 {
     /* Bit 31 of FLASH_OPTSR_CUR determines which physical bank is mapped to 0x0800_0000:
@@ -26,23 +33,51 @@ uint32_t BSP_BankSwap_GetActiveBank(void)
     return (FLASH->OPTSR_CUR & FLASH_OPTSR_SWAP_BANK) ? 2U : 1U;
 }
 
+/******************************************************************************
+* Function : BSP_BankSwap_GetInactiveBank
+* Arthur: Venom
+* Purpose: Queries which physical Flash Bank is currently mapped to 0x0804_0000 (Inactive Bank)
+* parameter: void -> uint32_t (1: Physical Bank 1 inactive, 2: Physical Bank 2 inactive)
+* memo: None
+**********************************************************************************/
 uint32_t BSP_BankSwap_GetInactiveBank(void)
 {
     /* Returns the physical bank mapped to 0x0804_0000 for staging updates */
     return (FLASH->OPTSR_CUR & FLASH_OPTSR_SWAP_BANK) ? 1U : 2U;
 }
 
+/******************************************************************************
+* Function : BSP_BankSwap_GetInactiveBaseAddress
+* Arthur: Venom
+* Purpose: Gets the base memory address of the inactive bank for background flashing/OTA
+* parameter: void -> uint32_t (0x08040000UL)
+* memo: None
+**********************************************************************************/
 uint32_t BSP_BankSwap_GetInactiveBaseAddress(void)
 {
     /* The inactive bank is always mapped at 0x0804_0000 regardless of active bank */
     return 0x08040000UL;
 }
 
+/******************************************************************************
+* Function : BSP_BankSwap_IsSwapped
+* Arthur: Venom
+* Purpose: Checks whether the hardware Bank Swap bit is currently asserted
+* parameter: void -> bool (true: Bank 2 active, false: Bank 1 active)
+* memo: None
+**********************************************************************************/
 bool BSP_BankSwap_IsSwapped(void)
 {
     return (FLASH->OPTSR_CUR & FLASH_OPTSR_SWAP_BANK) != 0U;
 }
 
+/******************************************************************************
+* Function : BSP_BankSwap_ToggleAndReboot
+* Arthur: Venom
+* Purpose: Toggles the FLASH_OPTSR_SWAP_BANK option bit and performs hardware reload to reboot
+* parameter: void -> HAL_StatusTypeDef (returns HAL status if error before reboot)
+* memo: None
+**********************************************************************************/
 HAL_StatusTypeDef BSP_BankSwap_ToggleAndReboot(void)
 {
     FLASH_OBProgramInitTypeDef OBInit;
