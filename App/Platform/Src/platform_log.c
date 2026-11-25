@@ -19,6 +19,9 @@ int PlatformLog_Init(void)
     }
     if (log_mutex == NULL) {
         log_mutex = osMutexNew(&attributes);
+        /* Disable stdout buffering so characters are flushed immediately to _write/UART 
+         * without waiting for newline or internal buffer overflow. */
+        setvbuf(stdout, NULL, _IONBF, 0);
     }
     return (log_mutex != NULL) ? 0 : -1;
 }

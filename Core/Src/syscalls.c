@@ -29,7 +29,7 @@
 #include <time.h>
 #include <sys/time.h>
 #include <sys/times.h>
-
+#include "stm32h5xx_nucleo.h"
 
 /* Variables */
 extern int __io_putchar(int ch) __attribute__((weak));
@@ -77,14 +77,26 @@ __attribute__((weak)) int _read(int file, char *ptr, int len)
   return len;
 }
 
+/**
+ * @brief  Redirects standard output stream (printf) to target hardware UART.
+ * @note   [GiS Optimization]:
+ *         By default, newlib's _write calls __io_putchar in a loop for each character,
+ *         which creates significant HAL function call overhead and can lead to UART TX
+ *         race conditions or high CPU utilization.
+ *         Here we bypass __io_putchar and invoke HAL_UART_Transmit directly to send the
+ *         entire buffer in a single block over hcom_uart[COM1] (ST-Link Virtual COM Port).
+ * @param  file File descriptor (unused, typically 1 for stdout, 2 for stderr)
+ * @param  ptr  Pointer to data buffer to be transmitted
+ * @param  len  Number of bytes to transmit
+ * @return Number of bytes actually written
+ */
 __attribute__((weak)) int _write(int file, char *ptr, int len)
 {
   (void)file;
-  int DataIdx;
-
-  for (DataIdx = 0; DataIdx < len; DataIdx++)
+  if ((len > 0) && (hcom_uart[COM1].Instance != NULL))
   {
-    __io_putchar(*ptr++);
+    /* Transmit the entire data chunk directly via polling mode with 1000ms timeout */
+    HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)ptr, (uint16_t)len, 1000);
   }
   return len;
 }

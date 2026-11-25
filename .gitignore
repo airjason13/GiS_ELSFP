@@ -1,8 +1,9 @@
 
-# STM32CubeIDE build output
+# STM32CubeIDE & CMake build output
 /Debug/
 /Release/
 /Tests/
+/build/
 
 # Compiler intermediate files
 *.o
