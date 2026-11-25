@@ -1,0 +1,64 @@
+/**
+  ******************************************************************************
+  * @file    bsp_i2c_slave.h
+  * @brief   BSP I2C Slave Interface for STM32H533
+  *          Listens on PB6/PB7 at standard CMIS 0x50 7-bit address.
+  *          Provides seamless access to shared CMIS 5.4 Shadow Memory.
+  ******************************************************************************
+  */
+#ifndef BSP_I2C_SLAVE_H
+#define BSP_I2C_SLAVE_H
+
+#include "stm32h5xx_hal.h"
+#include "stm32h5xx_ll_i2c.h"
+#include "cmis_regmap.h"
+#include <stdint.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define I2C1_SLAVE_ADDRESS_7BIT      0x50
+
+/* GPIO Pins for I2C1 Slave: PB6 SCL / PB7 SDA */
+#define I2C1_SCL_PIN                 GPIO_PIN_6
+#define I2C1_SDA_PIN                 GPIO_PIN_7
+#define I2C1_GPIO_PORT               GPIOB
+#define I2C1_GPIO_AF                 GPIO_AF4_I2C1
+
+/**
+ * @brief Initialize and start I2C1 peripheral in Slave mode at address 0x50 on PB6/PB7.
+ */
+void bsp_i2c_slave_init(void);
+
+/**
+ * @brief Disable I2C1 peripheral and interrupts before handoff to I3C1.
+ */
+void bsp_i2c_slave_stop(void);
+
+/**
+ * @brief I2C1 Event Interrupt Service Routine.
+ */
+void bsp_i2c_slave_ev_irq_handler(void);
+
+/**
+ * @brief I2C1 Error Interrupt Service Routine.
+ */
+void bsp_i2c_slave_er_irq_handler(void);
+
+/**
+ * @brief Get total bytes received from I2C Host.
+ */
+uint32_t bsp_i2c_slave_get_rx_count(void);
+
+/**
+ * @brief Get total bytes transmitted to I2C Host.
+ */
+uint32_t bsp_i2c_slave_get_tx_count(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* BSP_I2C_SLAVE_H */

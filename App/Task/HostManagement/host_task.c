@@ -1,6 +1,7 @@
 #include "host_task.h"
 #include "global_def.h"
 #include "dispatcher.h"
+#include "bsp_mode_switch.h"
 
 void HostMgmtTask_Run(void *argument)
 {
@@ -8,6 +9,9 @@ void HostMgmtTask_Run(void *argument)
     static AppTaskRuntime_t ctx;
     uint32_t pending = 0U;
     for (;;) {
+        /* Process deferred bus mode handover requests (I3C <-> I2C) */
+        bsp_mode_switch_process();
+
         Dispatcher_Process();
         pending |= ctx.events;
         if (AppTask_ReadSnapshot(&ctx)) {

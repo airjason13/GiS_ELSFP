@@ -23,7 +23,10 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "platform_spi.h"
-
+#include "bsp_mode_switch.h"
+#include "bsp_i3c_gpdma.h"
+#include "bsp_i2c_slave.h"
+#include "cmis_regmap.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -135,6 +138,13 @@ int main(void)
     Error_Handler();
   }
 
+  /* Initialize shared CMIS 5.4 register memory map (256-Byte Active Shadow Window) */
+  cmis_regmap_init();
+
+  /* Initialize I3C1 target hardware with GPDMA and start in I3C mode (PB6/PB7 @ 3.0MHz SDR) */
+  bsp_i3c_gpdma_init();
+  bsp_mode_switch_init(BUS_MODE_I3C);
+
   /* Start scheduler */
   osKernelStart();
 
@@ -154,34 +164,53 @@ int main(void)
 
 /**
   * @brief System Clock Configuration
+  *        Upgrades STM32H533 core frequency to 250 MHz (VOS0 Overdrive).
+  *
+  * Architectural Decisions & Parameters:
+  *   - Voltage Scale: PWR_REGULATOR_VOLTAGE_SCALE0 (Required for 250MHz operation)
+  *   - Clock Source  : HSI 64 MHz internal RC oscillator
+  *   - PLL1 Config   : M=16 (Input 4 MHz to VCO)
+  *                     N=125 (VCO output 500 MHz, within wide range 192~836 MHz)
+  *                     P=2   (SYSCLK = 500 MHz / 2 = 250 MHz)
+  *                     Q=2   (250 MHz)
+  *                     R=2   (250 MHz)
+  *   - Bus Dividers  : AHB DIV1 (HCLK = 250 MHz)
+  *                     APB1 DIV1 (PCLK1 = 250 MHz)
+  *                     APB2 DIV1 (PCLK2 = 250 MHz)
+  *                     APB3 DIV1 (PCLK3 = 250 MHz)
+  *   - Flash Latency : FLASH_LATENCY_5 (Required for 250 MHz @ VOS0)
+  *   - Flash Delay   : FLASH_PROGRAMMING_DELAY_2 (168 MHz ~ 250 MHz range)
+  *   - Kernel Clocks : I3C1 -> PCLK1 (250 MHz, enables high-accuracy 12.5M/3.0M SDR sampling)
+  *                     I2C1 -> PCLK1 (250 MHz)
+  *
   * @retval None
   */
 void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
   RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
 
   /** Configure the main internal regulator output voltage
-  */
-  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE3);
+    * Scale 0 (VOS0 Overdrive) is required for 250 MHz operation
+    */
+  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE0);
 
   while(!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) {}
 
   /** Initializes the RCC Oscillators according to the specified parameters
-  * in the RCC_OscInitTypeDef structure.
-  */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_CSI;
+    * Source: HSI 64MHz -> PLL1: M=16, N=125, P=2 (SYSCLK 250 MHz)
+    */
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
   RCC_OscInitStruct.HSIState = RCC_HSI_ON;
-  RCC_OscInitStruct.HSIDiv = RCC_HSI_DIV2;
+  RCC_OscInitStruct.HSIDiv = RCC_HSI_DIV1;
   RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
-  RCC_OscInitStruct.CSIState = RCC_CSI_ON;
-  RCC_OscInitStruct.CSICalibrationValue = RCC_CSICALIBRATION_DEFAULT;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
-  RCC_OscInitStruct.PLL.PLLSource = RCC_PLL1_SOURCE_CSI;
-  RCC_OscInitStruct.PLL.PLLM = 1;
-  RCC_OscInitStruct.PLL.PLLN = 32;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLL1_SOURCE_HSI;
+  RCC_OscInitStruct.PLL.PLLM = 16;
+  RCC_OscInitStruct.PLL.PLLN = 125;
   RCC_OscInitStruct.PLL.PLLP = 2;
-  RCC_OscInitStruct.PLL.PLLQ = 3;
+  RCC_OscInitStruct.PLL.PLLQ = 2;
   RCC_OscInitStruct.PLL.PLLR = 2;
   RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1_VCIRANGE_2;
   RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1_VCORANGE_WIDE;
@@ -192,24 +221,36 @@ void SystemClock_Config(void)
   }
 
   /** Initializes the CPU, AHB and APB buses clocks
-  */
+    * Flash Latency 5 WS is mandatory for 250MHz operation
+    */
   RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2
                               |RCC_CLOCKTYPE_PCLK3;
-  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
+  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB3CLKDivider = RCC_HCLK_DIV1;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1) != HAL_OK)
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_5) != HAL_OK)
   {
     Error_Handler();
   }
 
-  /** Configure the programming delay
-  */
-  __HAL_FLASH_SET_PROGRAM_DELAY(FLASH_PROGRAMMING_DELAY_0);
+  /** Assign I3C1 and I2C1 Kernel Clock directly to PCLK1 (250 MHz)
+    * Guarantees clock accuracy for MIPI I3C high-speed protocol engine
+    */
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_I3C1 | RCC_PERIPHCLK_I2C1;
+  PeriphClkInit.I3c1ClockSelection = RCC_I3C1CLKSOURCE_PCLK1;
+  PeriphClkInit.I2c1ClockSelection = RCC_I2C1CLKSOURCE_PCLK1;
+  if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure the programming delay for Flash running at 250 MHz
+    */
+  __HAL_FLASH_SET_PROGRAM_DELAY(FLASH_PROGRAMMING_DELAY_2);
 }
 
 /**

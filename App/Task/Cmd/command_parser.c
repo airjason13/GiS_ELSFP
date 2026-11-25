@@ -5,6 +5,10 @@
 #include "laser_cmd.h"
 #include "platform_log.h"
 #include "bsp_bank_swap.h"
+#include "bsp_mode_switch.h"
+#include "bsp_i3c_gpdma.h"
+#include "bsp_i2c_slave.h"
+#include "stm32h5xx_hal.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
@@ -33,6 +37,9 @@ static void Cmd_GetElsfpStatus(unsigned argc, char *const argv[]);
 static void Cmd_GetMsmStatus(unsigned argc, char *const argv[]);
 static void Cmd_GetBankStatus(unsigned argc, char *const argv[]);
 static void Cmd_SetBankSwap(unsigned argc, char *const argv[]);
+static void Cmd_GetClockStatus(unsigned argc, char *const argv[]);
+static void Cmd_GetI3cStatus(unsigned argc, char *const argv[]);
+static void Cmd_SetBusMode(unsigned argc, char *const argv[]);
 
 
 /* Add one row + one handler. Dispatch and help both use this table.
@@ -47,6 +54,11 @@ static const CmdEntry_t commands[] = {
     { "get", "bank", "status", 0U, Cmd_GetBankStatus, "", "Show active bank and swap configuration" },
     { "set", "bank", "swap", 0U, Cmd_SetBankSwap, "", "Execute hardware Bank swap and reboot" },
     { "flash", "bank", "swap", 0U, Cmd_SetBankSwap, "", "Alias: Execute hardware Bank swap and reboot" },
+
+    /* ==================== Clock & Bus Mode ==================== */
+    { "get", "clock", "status", 0U, Cmd_GetClockStatus, "", "Show SYSCLK, HCLK, and PCLK frequencies" },
+    { "get", "i3c", "status", 0U, Cmd_GetI3cStatus, "", "Show MIPI I3C/I2C dynamic address and bus status" },
+    { "set", "bus", "mode", 1U, Cmd_SetBusMode, "<i3c|i2c>", "Switch PB6/PB7 bus mode (I3C or I2C)" },
 
     /* Verb   Target   Field     Values  Handler             Value help  Description */
     /* ==================== ELSFP Status ==================== */
@@ -255,6 +267,86 @@ static void Cmd_SetBankSwap(unsigned argc, char *const argv[])
     HAL_StatusTypeDef status = BSP_BankSwap_ToggleAndReboot();
     /* If execution reaches here, swap failed */
     debug_printf("[CMD] Bank swap failed with HAL error: %d\r\n", (int)status);
+}
+
+/**
+ * @brief  CLI handler to display current MCU clock tree frequencies.
+ * @note   Verifies that Cortex-M33 is running at 250MHz (VOS0 Overdrive)
+ *         and that APB1/2/3 peripheral buses are running at expected rates.
+ */
+static void Cmd_GetClockStatus(unsigned argc, char *const argv[])
+{
+    (void)argc;
+    (void)argv;
+    debug_printf("\r\n=== STM32H533 Clock Tree Frequencies ===\r\n");
+    debug_printf("  SYSCLK : %lu Hz (%lu MHz)\r\n",
+                 (unsigned long)HAL_RCC_GetSysClockFreq(),
+                 (unsigned long)(HAL_RCC_GetSysClockFreq() / 1000000UL));
+    debug_printf("  HCLK   : %lu Hz (%lu MHz)\r\n",
+                 (unsigned long)HAL_RCC_GetHCLKFreq(),
+                 (unsigned long)(HAL_RCC_GetHCLKFreq() / 1000000UL));
+    debug_printf("  PCLK1  : %lu Hz (%lu MHz) [I3C1 / I2C1 Kernel Clock]\r\n",
+                 (unsigned long)HAL_RCC_GetPCLK1Freq(),
+                 (unsigned long)(HAL_RCC_GetPCLK1Freq() / 1000000UL));
+    debug_printf("  PCLK2  : %lu Hz (%lu MHz)\r\n",
+                 (unsigned long)HAL_RCC_GetPCLK2Freq(),
+                 (unsigned long)(HAL_RCC_GetPCLK2Freq() / 1000000UL));
+    debug_printf("  PCLK3  : %lu Hz (%lu MHz)\r\n",
+                 (unsigned long)HAL_RCC_GetPCLK3Freq(),
+                 (unsigned long)(HAL_RCC_GetPCLK3Freq() / 1000000UL));
+    debug_printf("========================================\r\n");
+}
+
+/**
+ * @brief  CLI handler to display current MIPI I3C and Legacy I2C subsystem status.
+ * @note   Shows current physical bus mode, assigned dynamic address, and transfer statistics.
+ */
+static void Cmd_GetI3cStatus(unsigned argc, char *const argv[])
+{
+    (void)argc;
+    (void)argv;
+    const bus_mode_t mode = bsp_mode_switch_get_current_mode();
+    debug_printf("\r\n=== MIPI I3C / Legacy I2C Subsystem Status ===\r\n");
+    debug_printf("  Active Physical Mode : %s\r\n",
+                 (mode == BUS_MODE_I3C) ? "MIPI I3C Target (AF3_I3C1)" : "Legacy I2C Slave (AF4_I2C1)");
+    debug_printf("  Shared Pin Mapping   : PB6 (SCL), PB7 (SDA) [Zero-Jumper Handover]\r\n");
+    if (mode == BUS_MODE_I3C) {
+        const bool da_assigned = bsp_i3c_gpdma_is_da_assigned();
+        const uint8_t da = bsp_i3c_gpdma_get_dynamic_address();
+        debug_printf("  I3C Dynamic Address  : %s (0x%02X)\r\n",
+                     da_assigned ? "ASSIGNED" : "UNASSIGNED", (unsigned)da);
+        debug_printf("  Static Target Address: 0x50\r\n");
+        debug_printf("  Max SDR Push-Pull    : 3.0 MHz (DuPont Wire Boundary)\r\n");
+        debug_printf("  GPDMA Acceleration   : Enabled (GPDMA1 Channel 0, TX FIFO 16B Preload)\r\n");
+    } else {
+        debug_printf("  I2C Slave Address    : 0x50 (7-bit CMIS Standard)\r\n");
+        debug_printf("  Speed Limitation     : 400 kHz (Fast Mode Open-Drain)\r\n");
+        debug_printf("  Bytes Received Total : %lu\r\n", (unsigned long)bsp_i2c_slave_get_rx_count());
+        debug_printf("  Bytes Transmitted    : %lu\r\n", (unsigned long)bsp_i2c_slave_get_tx_count());
+    }
+    debug_printf("==============================================\r\n");
+}
+
+/**
+ * @brief  CLI handler to switch between MIPI I3C and Legacy I2C bus modes.
+ * @param  argc Argument count (must be >= 1)
+ * @param  argv[0] "i3c" or "i2c"
+ */
+static void Cmd_SetBusMode(unsigned argc, char *const argv[])
+{
+    if (argc < 1U || argv[0] == NULL) {
+        debug_printf("[CMD] Usage: set bus mode <i3c|i2c>\r\n");
+        return;
+    }
+    if (strcmp(argv[0], "i2c") == 0) {
+        debug_printf("[CMD] Requesting bus mode switch to Legacy I2C1 (0x50)...\r\n");
+        bsp_mode_switch_request_i2c();
+    } else if (strcmp(argv[0], "i3c") == 0) {
+        debug_printf("[CMD] Requesting bus mode switch to MIPI I3C1...\r\n");
+        bsp_mode_switch_request_i3c();
+    } else {
+        debug_printf("[CMD] Unknown mode: '%s'. Options: <i3c|i2c>\r\n", argv[0]);
+    }
 }
 
 void CommandParser_Parse(const char *line)
