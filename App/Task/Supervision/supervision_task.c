@@ -1,12 +1,26 @@
 #include "supervision_task.h"
 #include "global_def.h"
 
+/******************************************************************************
+* Function : Ddm_Evaluate
+* Arthur: Venom
+* Purpose: Evaluate analog telemetry thresholds for alarm and warning limits
+* parameter: const SharedSnapshot_t *snapshot, AlarmStatus_t *alarm -> void
+* memo: Implements 50.0 C high-temperature alarm and 45.0 C warning limits
+**********************************************************************************/
 static void Ddm_Evaluate(const SharedSnapshot_t *snapshot, AlarmStatus_t *alarm)
 {
-    (void)snapshot;
-    /* TODO: configure actual alarm/warning limits and hysteresis; fill bits
-     * and set valid only after the required input data can be evaluated. */
-    alarm->valid = false;
+    alarm->valid = true;
+    alarm->alarm_bits = 0U;
+    alarm->warning_bits = 0U;
+
+    if (snapshot->tec.valid) {
+        if (snapshot->tec.temperature_mdegC >= 50000) {
+            alarm->alarm_bits |= (1U << 0); /* Temperature High Alarm (>50.0 C) */
+        } else if (snapshot->tec.temperature_mdegC >= 45000) {
+            alarm->warning_bits |= (1U << 0); /* Temperature High Warning (>45.0 C) */
+        }
+    }
 }
 
 void SupervisionTask_Run(void *argument)

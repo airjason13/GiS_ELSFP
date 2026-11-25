@@ -10,6 +10,9 @@
 #include "bsp_i2c_slave.h"
 #include "cmis_regmap.h"
 #include "stm32h5xx_hal.h"
+#if CONFIG_ENABLE_MOCK_SIM
+#include "mock_cmd.h"
+#endif
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -127,7 +130,14 @@ static const CmdEntry_t commands[] = {
     { "set", "laser", "enable", 2U, Cmd_SetLaserEnable, "<0|1>", "Store requested laser disable/enable" },
     { "set", "laser", "bias", 2U, Cmd_SetLaserBias, "<uA>", "Store requested bias current" },
     { "set", "laser", "power", 2U, Cmd_SetLaserPower, "<uW>", "Store requested optical power target" },
-    { "set", "laser", "apc", 2U, Cmd_SetLaserApc, "<0|1>", "Store requested APC disable/enable" }
+    { "set", "laser", "apc", 2U, Cmd_SetLaserApc, "<0|1>", "Store requested APC disable/enable" },
+#if CONFIG_ENABLE_MOCK_SIM
+    /* ==================== Mock Physical Simulation & Fault Injection ==================== */
+    { "get", "mock", "status", 0U, Cmd_GetMockStatus, "", "Show mock simulation status and injection states" },
+    { "set", "mock", "temp", 1U, Cmd_SetMockTemp, "<mdegC>", "Inject forced TEC temperature (e.g. 55000 for 55.0 C, 0 to clear)" },
+    { "set", "mock", "fault", 1U, Cmd_SetMockFault, "<1|0|laser|tec>", "Inject or clear intentional safety fault" },
+    { "set", "mock", "reset", 0U, Cmd_SetMockReset, "", "Reset mock simulation to nominal defaults" },
+#endif
 };
 #define CMD_COUNT (sizeof(commands) / sizeof(commands[0]))
 

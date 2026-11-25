@@ -45,9 +45,26 @@ file(GLOB_RECURSE CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Core/Src/*.c
 )
 
-file(GLOB_RECURSE APP_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/App/*.c
-)
+# Mock Physical Simulation Option
+option(ENABLE_MOCK_SIM "Enable dynamic physical simulation mock task" OFF)
+
+if(ENABLE_MOCK_SIM)
+    message(STATUS ">> Mock Physical Simulation: ENABLED")
+    add_compile_definitions(CONFIG_ENABLE_MOCK_SIM=1)
+    file(GLOB_RECURSE APP_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/App/*.c
+    )
+    # Exclude production LaserAPC and ThermalTEC tasks for link-time mock replacement
+    list(FILTER APP_SOURCES EXCLUDE REGEX ".*/App/Task/LaserAPC/laser_task\\.c$")
+    list(FILTER APP_SOURCES EXCLUDE REGEX ".*/App/Task/ThermalTEC/thermal_task\\.c$")
+else()
+    message(STATUS ">> Mock Physical Simulation: DISABLED (Production Mode)")
+    file(GLOB_RECURSE APP_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/App/*.c
+    )
+    # Exclude mock tasks from production build
+    list(FILTER APP_SOURCES EXCLUDE REGEX ".*/App/Task/Mock/.*\\.c$")
+endif()
 
 file(GLOB_RECURSE HAL_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/STM32H5xx_HAL_Driver/Src/*.c
@@ -101,6 +118,7 @@ set(INCLUDE_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Task/Storage
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Task/Supervision
     ${CMAKE_CURRENT_SOURCE_DIR}/App/Task/ThermalTEC
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Task/Mock
     ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/STM32H5xx_HAL_Driver/Inc
     ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/STM32H5xx_HAL_Driver/Inc/Legacy
     ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/CMSIS/Device/ST/STM32H5xx/Include

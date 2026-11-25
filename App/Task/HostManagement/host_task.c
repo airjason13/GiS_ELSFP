@@ -110,7 +110,9 @@ void HostMgmtTask_Run(void *argument)
             cmis_regmap_set_laser_active_mask(laser_active_mask);
 
             /* Synchronize CMIS Module State in Lower Page Byte 3 */
-            if (ctx.snapshot.module.valid) {
+            if (ctx.snapshot.fault.valid && ctx.snapshot.fault.latched_bits != 0U) {
+                cmis_regmap_set_module_state(CMIS_MODULE_STATE_FAULT);
+            } else if (ctx.snapshot.module.valid) {
                 if (laser_active_mask != 0U) {
                     cmis_regmap_set_module_state(CMIS_MODULE_STATE_READY);
                 } else {
@@ -123,6 +125,13 @@ void HostMgmtTask_Run(void *argument)
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_MODULE_FAULT, true);
             } else {
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_MODULE_FAULT, false);
+            }
+
+            /* Synchronize Temperature Alarm Flag in Lower Page Byte 8 (Bit 2) */
+            if (temp_c >= 50.0f || (ctx.snapshot.alarm.valid && ctx.snapshot.alarm.alarm_bits != 0U)) {
+                cmis_regmap_set_interrupt(CMIS_INT_FLAG_TEMP_ALARM, true);
+            } else {
+                cmis_regmap_set_interrupt(CMIS_INT_FLAG_TEMP_ALARM, false);
             }
 
             pending = 0U;
