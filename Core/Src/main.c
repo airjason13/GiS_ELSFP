@@ -237,6 +237,11 @@ void SystemClock_Config(void)
     Error_Handler();
   }
 
+  /** Synchronize CMSIS SystemCoreClock variable (250 MHz)
+    * Guarantees that FreeRTOS SysTick and timer calculations use the exact clock rate.
+    */
+  SystemCoreClockUpdate();
+
   /** Assign I3C1 and I2C1 Kernel Clock directly to PCLK1 (250 MHz)
     * Guarantees clock accuracy for MIPI I3C high-speed protocol engine
     */
