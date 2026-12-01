@@ -60,7 +60,7 @@ osThreadId_t CmdHandleTaskHandle;
 const osThreadAttr_t CmdHandleTask_attributes = {
   .name = "CmdHandleTask",
   .priority = (osPriority_t) osPriorityLow,
-  .stack_size = 256 * 4
+  .stack_size = 512 * 4
 };
 /* Definitions for SafetyTask */
 osThreadId_t SafetyTaskHandle;
@@ -192,7 +192,7 @@ void MX_FREERTOS_Init(void) {
   /* add queues, ... */
   /* USER CODE END RTOS_QUEUES */
   /* creation of CmdHandleTask */
-  CmdHandleTaskHandle = osThreadNew(CmdHandleTask, NULL, &CmdHandleTask_attributes);
+  CmdHandleTaskHandle = osThreadNew(StartCmdHandleTask, NULL, &CmdHandleTask_attributes);
 
   /* creation of SafetyTask */
   SafetyTaskHandle = osThreadNew(StartSafetyTask, NULL, &SafetyTask_attributes);
@@ -210,10 +210,10 @@ void MX_FREERTOS_Init(void) {
   SupervisionDDMTaskHandle = osThreadNew(StartSupervisionDDMTask, NULL, &SupervisionDDMTask_attributes);
 
   /* creation of StorageTask */
-  StorageTaskHandle = osThreadNew(StorageTask , NULL, &StorageTask_attributes);
+  StorageTaskHandle = osThreadNew(StartStorageTask , NULL, &StorageTask_attributes);
 
   /* creation of MsmTask */
-  MsmTaskHandle = osThreadNew(StartTask08, NULL, &MsmTask_attributes);
+  MsmTaskHandle = osThreadNew(StartMsmTask, NULL, &MsmTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   if ((MsmTaskHandle == NULL) || (MsmMsgQueueHandle == NULL) ||
@@ -232,14 +232,14 @@ void MX_FREERTOS_Init(void) {
   /* USER CODE END RTOS_EVENTS */
 
 }
-/* USER CODE BEGIN Header_CmdHandleTask */
+/* USER CODE BEGIN Header_StartCmdHandleTask */
 /**
 * @brief Function implementing the CmdHandleTask thread.
 * @param argument: Not used
 * @retval None
 */
-/* USER CODE END Header_CmdHandleTask */
-void CmdHandleTask(void *argument)
+/* USER CODE END Header_StartCmdHandleTask */
+void StartCmdHandleTask(void *argument)
 {
   /* USER CODE BEGIN CmdHandleTask */
   CmdTask_Run(argument);
@@ -316,28 +316,28 @@ void StartSupervisionDDMTask(void *argument)
   /* USER CODE END SupervisionDDMTask */
 }
 
-/* USER CODE BEGIN Header_StorageTask */
+/* USER CODE BEGIN Header_StartStorageTask */
 /**
 * @brief Function implementing the StorageTask thread.
 * @param argument: Not used
 * @retval None
 */
-/* USER CODE END Header_StorageTask */
-void StorageTask (void *argument)
+/* USER CODE END Header_StartStorageTask */
+void StartStorageTask (void *argument)
 {
   /* USER CODE BEGIN StorageTask */
   StorageTask_Run(argument);
   /* USER CODE END StorageTask */
 }
 
-/* USER CODE BEGIN Header_StartTask08 */
+/* USER CODE BEGIN Header_StartMsmTask */
 /**
 * @brief Function implementing the MsmTask thread.
 * @param argument: Not used
 * @retval None
 */
-/* USER CODE END Header_StartTask08 */
-void StartTask08(void *argument)
+/* USER CODE END Header_StartMsmTask */
+void StartMsmTask(void *argument)
 {
   /* USER CODE BEGIN MsmTask */
   MsmTask_Run(argument);

@@ -11,6 +11,6 @@ void StorageTask_Run(void *argument)
              * TODO: firmware update command processing; no flash writes here. */
         }
         AppTask_PublishStatus(&ctx, APP_TASK_STORAGE);
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE, 100U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 100U);
     }
 }

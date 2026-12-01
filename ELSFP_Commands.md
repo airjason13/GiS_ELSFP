@@ -20,4 +20,8 @@
 | `set laser <lane> bias <uA>` | 設定偏壓電流要求，單位 µA |
 | `set laser <lane> power <uW>` | 設定光功率目標，單位 µW |
 | `set laser <lane> apc <0或1>` | 設定 APC 停用／啟用要求 |
+| `set msm reset <0或1>` | 設定／解除軟體 Reset 請求 |
+| `set msm lowpower <0或1>` | 1 要求低功耗；0 要求升功耗 |
+| `set msm fault <0或1>` | 設定／解除模擬 Fault 輸入，不清除 Safety 的故障鎖存 |
+| `set msm done 1` | 模擬目前 Resetting／MgmtInit／PwrUp／PwrDn 的動作完成一次 |
 

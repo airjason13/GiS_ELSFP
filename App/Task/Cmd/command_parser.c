@@ -44,6 +44,11 @@ static const CmdEntry_t commands[] = {
 	{ "get", "elsfp", "status", 0U,     Cmd_GetElsfpStatus,  "",         "Show module, telemetry and faults" },
     /* ===================== MSM Control ==================== */
 	{ "get", "msm",   "status", 0U,     Cmd_GetMsmStatus,    "",         "Show current module state" },
+    { "set", "msm", "state", 1U, Cmd_SetMsmState, "<0..7>", "Select MSM test state" },
+    { "set", "msm", "reset", 1U, Cmd_SetMsmReset, "<0|1>", "Set MSM software test input" },
+    { "set", "msm", "lowpower", 1U, Cmd_SetMsmLowPower, "<0|1>", "Set MSM software test input" },
+    { "set", "msm", "fault", 1U, Cmd_SetMsmFault, "<0|1>", "Set MSM software test input" },
+    { "set", "msm", "done", 1U, Cmd_SetMsmDone, "<1>", "Set MSM software test input" },
     /* ===================== Laser Control ==================== */
 	{ "get", "laser", "status", 1U, Cmd_GetLaserStatus, "", "Show measured laser telemetry" },
     { "set", "laser", "enable", 2U, Cmd_SetLaserEnable, "<0|1>", "Store requested laser disable/enable" },

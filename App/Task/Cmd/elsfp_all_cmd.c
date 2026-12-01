@@ -2,7 +2,7 @@
 #include "laser_cmd.h"
 #include "platform_log.h"
 #include "shared_data.h"
-#include "module_msm.h"
+#include "msm_core.h"
 #include <inttypes.h>
 
 static SharedSnapshot_t snapshot;
@@ -21,7 +21,7 @@ static void PrintModule(void)
         return;
     }
     debug_printf("[CMD] MSM=%s seq=%" PRIu32 " power=%u\r\n",
-                 ModuleMsm_StateName((MsmState_t)snapshot.module.state),
+                 MsmCore_StateName((MsmState_t)snapshot.module.state),
                  snapshot.module.broadcast_sequence, (unsigned)snapshot.module.power);
 }
 

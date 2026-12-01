@@ -33,6 +33,6 @@ void SafetyTask_Run(void *argument)
             if (pending_targets != 0U) { ++ctx.status.failures; }
         }
         AppTask_PublishStatus(&ctx, APP_TASK_SAFETY);
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE, 10U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 10U);
     }
 }

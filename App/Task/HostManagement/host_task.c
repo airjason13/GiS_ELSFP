@@ -23,10 +23,6 @@ void HostMgmtTask_Run(void *argument)
                     (unsigned)ctx.snapshot.alarm.valid, ctx.snapshot.alarm.alarm_bits,
                     ctx.snapshot.alarm.warning_bits);
             }
-            if ((pending & APP_EVT_MODULE) != 0U) {
-                debug_printf("[HOST] MSM sync: state=%" PRIu32 "\r\n",
-                    ctx.snapshot.module.state);
-            }
             /* TODO: map current state/results into CMIS Register Shadow. */
             pending = 0U;
         }

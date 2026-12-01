@@ -33,6 +33,6 @@ void SupervisionTask_Run(void *argument)
             else { ++ctx.status.failures; }
         }
         AppTask_PublishStatus(&ctx, APP_TASK_DDM);
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE, 500U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 500U);
     }
 }

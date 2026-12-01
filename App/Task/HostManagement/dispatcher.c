@@ -1,4 +1,5 @@
 #include "dispatcher.h"
+#include "msm_core.h"
 #include "global_def.h"
 #include "app_msg.h"
 #include "app_freertos.h"
@@ -56,6 +57,27 @@ static bool SendMsmPublish(const HostCmdMsg_t *command, int32_t *error)
     return AppMsg_SendMsm(&message);
 }
 
+static bool SendMsmInput(const HostCmdMsg_t *command, int32_t *error)
+{
+    int32_t value;
+    if (!DecodeTarget(command,1,&value,error)) { return false; }
+    if (command->header.opcode==APP_CMD_MSM_DONE && value!=1) {
+        *error=APP_RESULT_INVALID; return false;
+    }
+    const MsmMsg_t message={.header=command->header,.value=(uint32_t)value};
+    *error=APP_RESULT_BUSY;
+    return AppMsg_SendMsm(&message);
+}
+
+static bool SendMsmState(const HostCmdMsg_t *command, int32_t *error)
+{
+    int32_t value;
+    if (!DecodeTarget(command,MSM_STATE_COUNT-1,&value,error)) { return false; }
+    const MsmMsg_t message={.header=command->header,.value=(uint32_t)value};
+    *error=APP_RESULT_BUSY;
+    return AppMsg_SendMsm(&message);
+}
+
 /* Add a handler and one row here for each new command.
  * Explicit matching avoids depending on contiguous opcode numbers. */
 static const CommandRoute_t routes[] = {
@@ -65,7 +87,12 @@ static const CommandRoute_t routes[] = {
     { APP_CMD_LASER_POWER,  APP_TASK_LASER, SendLaserPower },
     { APP_CMD_LASER_APC,    APP_TASK_LASER, SendLaserApc },
     /* ===================== MSM ===================== */
-    { APP_CMD_MSM_PUBLISH,  APP_TASK_MSM,   SendMsmPublish }
+    { APP_CMD_MSM_PUBLISH,   APP_TASK_MSM,   SendMsmPublish },
+    { APP_CMD_MSM_RESET,     APP_TASK_MSM,   SendMsmInput },
+    { APP_CMD_MSM_LOWPOWER,  APP_TASK_MSM,   SendMsmInput },
+    { APP_CMD_MSM_FAULT,     APP_TASK_MSM,   SendMsmInput },
+    { APP_CMD_MSM_DONE,      APP_TASK_MSM,   SendMsmInput },
+    { APP_CMD_MSM_SET_STATE, APP_TASK_MSM,   SendMsmState }
 };
 
 static bool Host_SendRequestToWorker(const HostCmdMsg_t *command, uint16_t *worker,

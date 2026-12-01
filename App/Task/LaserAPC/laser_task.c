@@ -68,7 +68,7 @@ void LaserTask_Run(void *argument)
         }
 
         AppTask_PublishStatus(&ctx, APP_TASK_LASER);
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE | APP_EVT_COMMAND, 100U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE | APP_EVT_COMMAND, 100U);
     }
 }
 

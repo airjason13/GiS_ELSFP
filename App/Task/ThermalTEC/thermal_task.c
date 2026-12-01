@@ -24,6 +24,6 @@ void ThermalTask_Run(void *argument)
             }
         }
         AppTask_PublishStatus(&ctx, APP_TASK_TEC);
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE, 100U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 100U);
     }
 }
