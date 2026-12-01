@@ -23,5 +23,3 @@
 | `set msm reset <0或1>` | 設定／解除軟體 Reset 請求 |
 | `set msm lowpower <0或1>` | 1 要求低功耗；0 要求升功耗 |
 | `set msm fault <0或1>` | 設定／解除模擬 Fault 輸入，不清除 Safety 的故障鎖存 |
-| `set msm done 1` | 模擬目前 Resetting／MgmtInit／PwrUp／PwrDn 的動作完成一次 |
-

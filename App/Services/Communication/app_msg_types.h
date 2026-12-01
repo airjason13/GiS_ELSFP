@@ -12,7 +12,6 @@ typedef enum {
     APP_CMD_MSM_RESET     = 0x7003,
     APP_CMD_MSM_LOWPOWER  = 0x7004,
     APP_CMD_MSM_FAULT     = 0x7005,
-    APP_CMD_MSM_DONE      = 0x7006,
     APP_CMD_MSM_SET_STATE = 0x7007,
     
     APP_CMD_LASER_ENABLE  = 0x7010,

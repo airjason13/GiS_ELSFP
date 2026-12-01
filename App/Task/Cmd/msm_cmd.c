@@ -41,8 +41,7 @@ static bool SendMsmSetting(AppTaskId_t source, uint32_t id, const void *context)
 }
 static void SubmitInput(AppOpcode_t opcode, const char *value)
 {
-    if ((strcmp(value,"0")!=0 && strcmp(value,"1")!=0) ||
-        (opcode==APP_CMD_MSM_DONE && strcmp(value,"1")!=0)) {
+    if (strcmp(value,"0")!=0 && strcmp(value,"1")!=0) {
         debug_printf("[CMD] invalid MSM value\r\n"); return;
     }
     const MsmSetting_t setting={opcode,(uint32_t)(value[0]-'0')};
@@ -55,9 +54,6 @@ void Cmd_SetMsmLowPower(unsigned argc, char *const argv[])
 { (void)argc; SubmitInput(APP_CMD_MSM_LOWPOWER,argv[0]); }
 void Cmd_SetMsmFault(unsigned argc, char *const argv[])
 { (void)argc; SubmitInput(APP_CMD_MSM_FAULT,argv[0]); }
-void Cmd_SetMsmDone(unsigned argc, char *const argv[])
-{ (void)argc; SubmitInput(APP_CMD_MSM_DONE,argv[0]); }
-
 static bool SendMsmState(AppTaskId_t source, uint32_t id, const void *context)
 {
     return MsmTask_SetState(*(const MsmState_t *)context,source,id);

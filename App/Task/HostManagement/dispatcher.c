@@ -61,9 +61,6 @@ static bool SendMsmInput(const HostCmdMsg_t *command, int32_t *error)
 {
     int32_t value;
     if (!DecodeTarget(command,1,&value,error)) { return false; }
-    if (command->header.opcode==APP_CMD_MSM_DONE && value!=1) {
-        *error=APP_RESULT_INVALID; return false;
-    }
     const MsmMsg_t message={.header=command->header,.value=(uint32_t)value};
     *error=APP_RESULT_BUSY;
     return AppMsg_SendMsm(&message);
@@ -91,7 +88,6 @@ static const CommandRoute_t routes[] = {
     { APP_CMD_MSM_RESET,     APP_TASK_MSM,   SendMsmInput },
     { APP_CMD_MSM_LOWPOWER,  APP_TASK_MSM,   SendMsmInput },
     { APP_CMD_MSM_FAULT,     APP_TASK_MSM,   SendMsmInput },
-    { APP_CMD_MSM_DONE,      APP_TASK_MSM,   SendMsmInput },
     { APP_CMD_MSM_SET_STATE, APP_TASK_MSM,   SendMsmState }
 };
 

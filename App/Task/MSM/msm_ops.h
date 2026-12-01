@@ -11,6 +11,8 @@ typedef enum {
 /* Nonblocking request. Completion must be confirmed separately.
  * Repeated requests must be safe; HIGH must not bypass laser safety interlocks. */
 void MsmOps_SetPowerMode(MsmPowerMode_t mode);
+/* Returns the last valid mode requested by the MSM state action. */
+MsmPowerMode_t MsmOps_GetPowerMode(void);
 
 /* Application/hardware operations, owned by MsmTask. */
 void MsmOps_ReadSignals(const MsmCore_t *msm, MsmSignals_t *signals_in);

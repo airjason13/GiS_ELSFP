@@ -9,20 +9,31 @@ typedef enum {
     MSM_RESETTING = 0,
     MSM_RESET,
     MSM_MGMT_INIT,
-    MSM_MODULE_LOW_PWR,
-    MSM_MODULE_PWR_UP,
-    MSM_MODULE_READY,
-    MSM_MODULE_PWR_DN,
-    MSM_MODULE_FAULT,
+    MSM_MODULE_LOW_PWR,/*CMIS Mapping*/
+    MSM_MODULE_PWR_UP,/*CMIS Mapping*/
+    MSM_MODULE_READY,/*CMIS Mapping*/
+    MSM_MODULE_PWR_DN,/*CMIS Mapping*/
+    MSM_MODULE_FAULT,/*CMIS Mapping*/
     MSM_STATE_COUNT
 } MsmState_t;
 
 typedef struct {
-    bool reset;
-    bool fault;
-    bool low_power;
-    bool low_power_exit; /* LowPwrExS: low-power request while ModuleReady. */
-    bool operation_done;
+    bool reset;      /* MsmOps reset action completed. */
+    bool mgmt_init;  /* MsmOps management initialization completed. */
+    bool power_up;   /* MsmOps power-up action completed. */
+    bool power_down; /* MsmOps power-down action completed. */
+} MsmActionCompletion_t;
+
+typedef struct {
+    bool reset;      /* Software request to restart MSM -> ResetS. */
+    bool low_power;  /* Host / CMIS -> LowPwrS. */
+    bool power_down; /* MSM condition -> LowPwrExS; safe to leave Ready. */
+} MsmRequest_t;
+
+typedef struct {
+	bool fault_active;             /* SafetyTask / hardware protection -> FaultS. */
+    MsmRequest_t request;
+    MsmActionCompletion_t completion;
 } MsmSignals_t;
 
 typedef struct {
@@ -37,8 +48,7 @@ typedef struct {
 } MsmCore_t;
 
 /* Single owner: call only from MsmTask. Operations must not block/reenter.
- * Initial state is Resetting. One transition at most per Step call.
- * Supply operation_done as a one-shot completion for the current operation. */
+ * Initial state is Resetting. One transition at most per Step call. */
 void MsmCore_Init(MsmCore_t *msm, const MsmOps_t *ops, void *user);
 bool MsmCore_Step(MsmCore_t *msm, const MsmSignals_t *signals_in);
 /* Bypasses transition rules; use Step for normal operation.

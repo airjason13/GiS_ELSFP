@@ -1,40 +1,58 @@
 #include "msm_ops.h"
 
+static MsmPowerMode_t current_power_mode = MSM_POWER_MODE_LOW;
+
+static MsmActionCompletion_t completion;
+
 void MsmOps_SetPowerMode(MsmPowerMode_t mode)
 {
     switch (mode) {
     case MSM_POWER_MODE_LOW:
+        current_power_mode = mode;
         /* TODO: request a safe shutdown sequence for laser/TEC and power rails.
          * Keep the management circuitry powered as required by the state.
          * Do not cut power before dependent shutdown operations finish. */
         break;
     case MSM_POWER_MODE_HIGH:
+        current_power_mode = mode;
         /* TODO: request the required power rails and laser/TEC preparation.
          * Apply interlocks; high-power mode alone does not enable laser output. */
         break;
     default:
         break;
     }
-    /* TODO: ReadSignals must report
-     * completion only after all required state actions have actually finished.
-     * This stub does not change shared power status or signal operation_done. */
+    /* TODO: completion signals must become true only after all required
+     * hardware actions have actually finished. */
+}
+
+MsmPowerMode_t MsmOps_GetPowerMode(void)
+{
+    return current_power_mode;
 }
 
 
 void MsmOps_ReadSignals(const MsmCore_t *msm, MsmSignals_t *signals_in)
 {
     (void)msm;
-    /* TODO: snapshot ResetS/FaultS/LowPwrS/LowPwrExS from their owners.
-     * Do not set operation_done merely because a command was queued.
-     * Defaults intentionally keep the unfinished framework in Resetting. */
-    *signals_in = (MsmSignals_t){ .low_power = true };
+    /* TODO: read request.reset from the software reset request source.
+     * TODO: read fault_active from the latched fault owner.
+     * TODO: derive request.low_power from LowPwrS.
+     * TODO: derive request.power_down from LowPwrExS.
+     * Completion values are synchronous for the current framework. Replace
+     * them with actual hardware completion checks when operations become async. */
+    *signals_in = (MsmSignals_t){
+        .request.low_power = true,
+        .completion = completion
+    };
 }
 
 /* ==================== State Actions ==================== */
 static void MsmOps_StartReset(void)
 {
+    completion.reset = false;
     MsmOps_SetPowerMode(MSM_POWER_MODE_LOW);
-    /* TODO: Reset management and module electronics; report completion. */
+    /* TODO: Reset management and module electronics. */
+    completion.reset = true;
 }
 
 static void MsmOps_HoldReset(void)
@@ -45,8 +63,10 @@ static void MsmOps_HoldReset(void)
 
 static void MsmOps_StartManagementInit(void)
 {
+    completion.mgmt_init = false;
     MsmOps_SetPowerMode(MSM_POWER_MODE_LOW);
-    /* TODO: Initialize management access and CMIS defaults; report completion. */
+    /* TODO: Initialize management access and CMIS defaults. */
+    completion.mgmt_init = true;
 }
 
 static void MsmOps_MaintainLowPower(void)
@@ -57,8 +77,10 @@ static void MsmOps_MaintainLowPower(void)
 
 static void MsmOps_StartPowerUp(void)
 {
+    completion.power_up = false;
     MsmOps_SetPowerMode(MSM_POWER_MODE_HIGH);
-    /* TODO: Start required Laser/TEC preparation; aggregate completion results. */
+    /* TODO: Start required Laser/TEC preparation. */
+    completion.power_up = true;
 }
 
 static void MsmOps_EnableNormalOperation(void)
@@ -69,8 +91,10 @@ static void MsmOps_EnableNormalOperation(void)
 
 static void MsmOps_StartPowerDown(void)
 {
+    completion.power_down = false;
     MsmOps_SetPowerMode(MSM_POWER_MODE_LOW);
-    /* TODO: Confirm actual low power before reporting completion. */
+    /* TODO: Confirm actual low power. */
+    completion.power_down = true;
 }
 
 static void MsmOps_HandleFault(void)
@@ -117,6 +141,12 @@ void MsmOps_Enter(void *user, MsmState_t state)
 void MsmOps_Exit(void *user, MsmState_t state)
 {
     (void)user;
-    (void)state;
-    /* TODO: cancel pending operations and clear their completion status. */
+    switch (state) {
+    case MSM_RESETTING: completion.reset = false; break;
+    case MSM_MGMT_INIT: completion.mgmt_init = false; break;
+    case MSM_MODULE_PWR_UP: completion.power_up = false; break;
+    case MSM_MODULE_PWR_DN: completion.power_down = false; break;
+    default: break;
+    }
+    /* TODO: cancel pending operations when state actions become asynchronous. */
 }

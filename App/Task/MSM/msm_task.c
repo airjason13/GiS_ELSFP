@@ -19,8 +19,7 @@ bool MsmTask_SetState(MsmState_t state, AppTaskId_t source, uint32_t id)
 
 bool MsmTask_SetSignal(AppOpcode_t opcode, uint32_t value, AppTaskId_t source, uint32_t id)
 {
-    if (value>1U || opcode<APP_CMD_MSM_RESET || opcode>APP_CMD_MSM_DONE ||
-        (opcode==APP_CMD_MSM_DONE && value!=1U)) { return false; }
+    if (value>1U || opcode<APP_CMD_MSM_RESET || opcode>APP_CMD_MSM_FAULT) { return false; }
     HostCmdMsg_t request={.header={.request_id=id,.opcode=opcode,.source=source},
                           .length=sizeof(value)};
     memcpy(request.data,&value,sizeof(value));
@@ -61,15 +60,6 @@ static void Msm_Init(MsmTaskContext_t *ctx)
     MsmCore_Init(&ctx->machine, &ops, NULL);
 	
 #if MSM_DEBUG_ENABLE
-/*
-    ctx->last_status_tick = osKernelGetTickCount();
-    ctx->status_interval = osKernelGetTickFreq() * 5U;
-    const uint32_t period = osKernelGetTickFreq() / 100U +
-                           ((osKernelGetTickFreq() % 100U) != 0U);
-    debug_printf("[MSM] start state=%s poll=%" PRIu32 " ticks\r\n",
-                 MsmCore_StateName(ctx->machine.state), period);
-    debug_printf("[MSM] hardware hooks pending; waiting for real completion\r\n");
-*/
     debug_printf("[MSM] start state=%s \r\n",
                  MsmCore_StateName(ctx->machine.state));
     debug_printf("[MSM] hardware hooks pending; waiting for real completion\r\n");
@@ -85,8 +75,17 @@ static int32_t Msm_ExecuteCommand(MsmTaskContext_t *ctx, const MsmMsg_t *command
         return APP_RESULT_OK;
     case APP_CMD_MSM_SET_STATE:
         return MsmTest_SetState(&ctx->machine, command->value);
+    case APP_CMD_MSM_RESET:
+        return MsmTest_SetSignal(MSM_TEST_SIGNAL_RESET_REQUESTED,
+                                 command->value != 0U);
+    case APP_CMD_MSM_LOWPOWER:
+        return MsmTest_SetSignal(MSM_TEST_SIGNAL_LOW_POWER_REQUESTED,
+                                 command->value != 0U);
+    case APP_CMD_MSM_FAULT:
+        return MsmTest_SetSignal(MSM_TEST_SIGNAL_FAULT_ACTIVE,
+                                 command->value != 0U);
     default:
-        return MsmTest_SetSignal(&ctx->machine, command->header.opcode, command->value);
+        return APP_RESULT_UNSUPPORTED;
     }
 }
 
@@ -116,7 +115,7 @@ static void Msm_UpdateState(MsmTaskContext_t *ctx)
     MsmOps_ReadSignals(&ctx->machine, &signals_in);
     MsmTest_ApplySignals(&signals_in);
     if (AppTask_ReadSnapshot(&ctx->runtime) && ctx->runtime.snapshot.fault.valid) {
-        signals_in.fault |= ctx->runtime.snapshot.fault.latched_bits != 0U;
+        signals_in.fault_active |= ctx->runtime.snapshot.fault.latched_bits != 0U;
     }
 #if MSM_DEBUG_ENABLE
     const MsmState_t previous_state = ctx->machine.state;
@@ -130,14 +129,6 @@ static void Msm_UpdateState(MsmTaskContext_t *ctx)
                      MsmCore_StateName(previous_state),
                      MsmCore_StateName(ctx->machine.state));
     }
-	/*
-    const uint32_t now = osKernelGetTickCount();
-    if ((uint32_t)(now - ctx->last_status_tick) >= ctx->status_interval) {
-        ctx->last_status_tick = now;
-        debug_printf("[MSM] state=%s\r\n",
-                     MsmCore_StateName(ctx->machine.state));
-    }
-    */
 #endif
 }
 
@@ -147,7 +138,8 @@ static void Msm_PublishState(MsmTaskContext_t *ctx)
     if (!ctx->publish_pending) { return; }
     const ModuleStatus_t module = {
         .state = (uint32_t)ctx->machine.state,
-        .power = SHARED_POWER_UNKNOWN,
+        .power = MsmOps_GetPowerMode()==MSM_POWER_MODE_HIGH ?
+                 SHARED_POWER_HIGH : SHARED_POWER_LOW,
         .sample_tick = osKernelGetTickCount(),
         .valid = true,
         .broadcast_sequence = ctx->state_sequence + 1U
