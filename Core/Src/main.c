@@ -148,9 +148,9 @@ int main(void)
   /* Initialize shared CMIS 5.4 register memory map (256-Byte Active Shadow Window) */
   cmis_regmap_init();
 
-  /* Initialize I3C1 target hardware with GPDMA and start in I3C mode (PB6/PB7 @ 3.0MHz SDR) */
+  /* Initialize I3C1 target hardware with GPDMA and start in I2C mode (PB6/PB7 @ 400kHz, 0x50 & 0x7E) */
   bsp_i3c_gpdma_init();
-  bsp_mode_switch_init(BUS_MODE_I3C);
+  bsp_mode_switch_init(BUS_MODE_I2C);
 
   /* Start scheduler */
   osKernelStart();

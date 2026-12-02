@@ -25,30 +25,38 @@ void HostMgmtTask_Run(void *argument)
         /* 1. Process deferred bus mode handover requests (I3C <-> I2C) */
         bsp_mode_switch_process();
 
-        /* 2. Process inter-task request dispatcher and result mailboxes */
-        Dispatcher_Process();
         pending |= ctx.events;
+        pending &= ~(HOST_EVT_BUS_WRITE | HOST_EVT_MODE_SWITCH);
 
-        /* 3. Handle Host Bus Write events (e.g. Host writes Page 02h Reg 0x82 TxDisable) */
-        if ((pending & HOST_EVT_BUS_WRITE) != 0U) {
+        /* 2. Reconcile Host Bus TxDisable mask (Page 02h Reg 0x82) level-triggered.
+         * Safety first: disable requests are enqueued before enable requests, and
+         * s_last_txdis is updated only when enqueue succeeds so failures retry. */
+        {
             uint8_t current_txdis = cmis_regmap_get_txdis_mask();
             if (current_txdis != s_last_txdis) {
                 uint8_t diff = current_txdis ^ s_last_txdis;
-                uint8_t en_mask = (~current_txdis) & diff;
                 uint8_t dis_mask = current_txdis & diff;
+                uint8_t en_mask = (~current_txdis) & diff;
 
                 if (dis_mask != 0U) {
-                    debug_printf("[HOST] Bus write: Disabling channels mask 0x%02X\r\n", dis_mask);
-                    LaserTask_SetEnable(dis_mask, false, APP_TASK_HOST, s_cmd_seq++);
-                    s_last_txdis |= dis_mask;
-                } else if (en_mask != 0U) {
-                    debug_printf("[HOST] Bus write: Enabling channels mask 0x%02X\r\n", en_mask);
-                    LaserTask_SetEnable(en_mask, true, APP_TASK_HOST, s_cmd_seq++);
-                    s_last_txdis &= ~en_mask;
+                    if (LaserTask_SetEnable(dis_mask, false, APP_TASK_HOST, s_cmd_seq)) {
+                        debug_printf("[HOST] Bus write: Disabling channels mask 0x%02X\r\n", dis_mask);
+                        s_cmd_seq++;
+                        s_last_txdis |= dis_mask;
+                    }
+                }
+                if (en_mask != 0U) {
+                    if (LaserTask_SetEnable(en_mask, true, APP_TASK_HOST, s_cmd_seq)) {
+                        debug_printf("[HOST] Bus write: Enabling channels mask 0x%02X\r\n", en_mask);
+                        s_cmd_seq++;
+                        s_last_txdis &= (uint8_t)(~en_mask);
+                    }
                 }
             }
-            pending &= ~HOST_EVT_BUS_WRITE;
         }
+
+        /* 3. Process inter-task request dispatcher and result mailboxes */
+        Dispatcher_Process();
 
         /* 4. Read system shared snapshot and update CMIS 5.4 Shadow Memory */
         if (AppTask_ReadSnapshot(&ctx)) {
@@ -138,6 +146,12 @@ void HostMgmtTask_Run(void *argument)
         }
 
         AppTask_PublishStatus(&ctx, APP_TASK_HOST);
+
+        /* Skip sleep if a bus handover request arrived during this iteration */
+        if (bsp_mode_switch_has_pending()) {
+            ctx.events = 0U;
+            continue;
+        }
 
         /* 50ms periodic sampling & event-driven wait */
         AppTask_WaitEvents(&ctx, HOST_EVT_ALL, 50U);

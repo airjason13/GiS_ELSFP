@@ -22,9 +22,6 @@ typedef enum {
     BUS_MODE_I2C = 1
 } bus_mode_t;
 
-#define MODE_SWITCH_I3C_UPGRADE_REG   0x7C
-#define MODE_SWITCH_I3C_UPGRADE_VAL   0x3C
-
 /******************************************************************************
 * Function : bsp_mode_switch_init
 * Arthur: Venom
@@ -78,6 +75,15 @@ void bsp_mode_switch_request_i2c(void);
 * memo: None
 **********************************************************************************/
 void bsp_mode_switch_request_i3c(void);
+
+/******************************************************************************
+* Function : bsp_mode_switch_has_pending
+* Arthur: Venom
+* Purpose: Check whether a deferred I2C/I3C mode switch request is currently pending
+* parameter: void -> bool (true if switch pending)
+* memo: Used by HostMgmtTask to skip sleeping when a handover is queued
+**********************************************************************************/
+bool bsp_mode_switch_has_pending(void);
 
 /******************************************************************************
 * Function : bsp_mode_switch_get_current_mode

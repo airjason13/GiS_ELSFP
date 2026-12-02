@@ -1,6 +1,8 @@
 #include "platform_log.h"
 #if PLATFORM_LOG_ENABLE && CMD_UART_TX_ENABLE
 #include "cmsis_os2.h"
+#include "stm32h5xx.h"
+#include <stdbool.h>
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -33,19 +35,28 @@ int PlatformLog_Init(void)
     return (log_mutex != NULL) ? 0 : -1;
 }
 
+/******************************************************************************
+* Function : PlatformLog_Printf
+* Arthur: Venom
+* Purpose: Thread-safe formatted UART log output (mutex-protected when RTOS is running)
+* parameter: const char *format, ... -> int (printed char count or -1 on error/ISR)
+* memo: Allows pre-scheduler boot output; rejects ISR context
+**********************************************************************************/
 int PlatformLog_Printf(const char *format, ...)
 {
     va_list args;
     int result;
 
-    if ((format == NULL) || (log_mutex == NULL) ||
-        (osKernelGetState() != osKernelRunning)) {
+    /* Never log from ISR context. */
+    if ((format == NULL) || (__get_IPSR() != 0U)) {
         return -1;
     }
 
-    /* CMSIS rejects acquisition from ISR context. No output on failure. */
-    if (osMutexAcquire(log_mutex, osWaitForever) != osOK) {
-        return -1;
+    const bool kernel_running = (osKernelGetState() == osKernelRunning);
+    if (kernel_running) {
+        if ((log_mutex == NULL) || (osMutexAcquire(log_mutex, osWaitForever) != osOK)) {
+            return -1;
+        }
     }
 
     va_start(args, format);
@@ -56,13 +67,20 @@ int PlatformLog_Printf(const char *format, ...)
     if (fflush(stdout) == EOF) {
         result = -1;
     }
-    if (osMutexRelease(log_mutex) != osOK) {
+    if (kernel_running && (osMutexRelease(log_mutex) != osOK)) {
         result = -1;
     }
     return result;
 }
 
 #else
+/******************************************************************************
+* Function : PlatformLog_Printf
+* Arthur: Venom
+* Purpose: Thread-safe formatted UART log output (mutex-protected when RTOS is running)
+* parameter: const char *format, ... -> int (printed char count or -1 on error/ISR)
+* memo: Allows pre-scheduler boot output; rejects ISR context
+**********************************************************************************/
 int PlatformLog_Printf(const char *format, ...)
 {
     (void)format;

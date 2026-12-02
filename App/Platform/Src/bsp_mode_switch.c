@@ -3,18 +3,35 @@
   * @file    bsp_mode_switch.c
   * @brief   Dynamic Hardware Pin & Peripheral Mode Switcher (I3C1 <-> I2C1)
   *          Switches STM32H533 PB6 (SCL) and PB7 (SDA) between:
-  *            - GPIO_AF3_I3C1 (Push-Pull, 3.0MHz SDR GPDMA, DA: 0x09)
+  *            - GPIO_AF3_I3C1 (Push-Pull, 3.0MHz SDR GPDMA, pure ENTDAA)
   *            - GPIO_AF4_I2C1 (Open-Drain, 400kHz Slave Addr 0x50)
   ******************************************************************************
   */
 #include "bsp_mode_switch.h"
 #include "bsp_i3c_gpdma.h"
 #include "bsp_i2c_slave.h"
-#include <stdio.h>
+#include "app_events.h"
+#include "platform_log.h"
+#include "cmsis_os2.h"
 
 static volatile bus_mode_t s_current_mode = BUS_MODE_I3C;
 static volatile bool s_switch_to_i2c_pending = false;
 static volatile bool s_switch_to_i3c_pending = false;
+
+/******************************************************************************
+* Function : bsp_wait_bus_free
+* Arthur: Venom
+* Purpose: Wait briefly (up to 2ms) for PB6 (SCL) and PB7 (SDA) to both idle HIGH
+* parameter: void -> void
+* memo: Prevents mid-frame GPIO AF flipping during active bus clocks
+**********************************************************************************/
+static void bsp_wait_bus_free(void) {
+    uint32_t start = HAL_GetTick();
+    while (((GPIOB->IDR & (GPIO_PIN_6 | GPIO_PIN_7)) != (GPIO_PIN_6 | GPIO_PIN_7)) &&
+           ((HAL_GetTick() - start) < 2U)) {
+        __NOP();
+    }
+}
 
 /******************************************************************************
 * Function : bsp_mode_switch_init
@@ -39,8 +56,17 @@ void bsp_mode_switch_init(bus_mode_t initial_mode) {
 * memo: None
 **********************************************************************************/
 void bsp_mode_switch_to_i2c(void) {
-    /* 1. Stop I3C1 if active */
+    /* 0. Avoid flipping GPIO AF mid-frame while SCL/SDA are actively toggling */
+    bsp_wait_bus_free();
+
+    /* 1. Stop I3C1 if active (IRQs disabled) */
     bsp_i3c_gpdma_stop();
+
+    /* Clear pending switch flags BEFORE enabling I2C1 IRQs so an early 0x7E
+     * snoop arriving during init/logging can never be wiped out. */
+    s_current_mode = BUS_MODE_I2C;
+    s_switch_to_i2c_pending = false;
+    s_switch_to_i3c_pending = false;
 
     /* 2. Configure PB6 & PB7 for I2C1 (AF4, Open-Drain, Pull-up) */
     GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -54,12 +80,8 @@ void bsp_mode_switch_to_i2c(void) {
     /* 3. Start I2C1 Slave */
     bsp_i2c_slave_init();
 
-    s_current_mode = BUS_MODE_I2C;
-    s_switch_to_i2c_pending = false;
-    s_switch_to_i3c_pending = false;
-
-    printf("\r\n>>> [MODE SWITCH] PB6/PB7 Hardware active as I2C1 Slave (0x50 @ 400kHz) <<<\r\n");
-    fflush(stdout);
+    /* Compact log (< 1ms @ 115200bps) so HostMgmtTask stays responsive to rapid handovers */
+    debug_printf("[BUS] I2C\r\n");
 }
 
 /******************************************************************************
@@ -70,8 +92,17 @@ void bsp_mode_switch_to_i2c(void) {
 * memo: None
 **********************************************************************************/
 void bsp_mode_switch_to_i3c(void) {
-    /* 1. Stop I2C1 if active */
+    /* 0. Avoid flipping GPIO AF mid-frame while Host ENTDAA is still clocking */
+    bsp_wait_bus_free();
+
+    /* 1. Stop I2C1 if active (IRQs disabled) */
     bsp_i2c_slave_stop();
+
+    /* Clear pending switch flags BEFORE enabling I3C1 IRQs so an immediate
+     * RSTDAA arriving right after handover can never be lost. */
+    s_current_mode = BUS_MODE_I3C;
+    s_switch_to_i2c_pending = false;
+    s_switch_to_i3c_pending = false;
 
     /* 2. Configure PB6 & PB7 for I3C1 (AF3, Push-Pull, Pull-up) */
     GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -86,17 +117,13 @@ void bsp_mode_switch_to_i3c(void) {
     __HAL_RCC_I2C1_CLK_ENABLE();
     I2C1->CR1 |= I2C_CR1_ANFOFF;
 
-    /* 3. Reset and arm I3C1 Target with pre-assigned DA 0x09 */
+    /* 3. Reset and arm I3C1 Target in pure ENTDAA LISTEN state (DEVR0.DAVAL = 0) */
     bsp_i3c_gpdma_reset();
     HAL_NVIC_EnableIRQ(I3C1_EV_IRQn);
     HAL_NVIC_EnableIRQ(I3C1_ER_IRQn);
 
-    s_current_mode = BUS_MODE_I3C;
-    s_switch_to_i2c_pending = false;
-    s_switch_to_i3c_pending = false;
-
-    printf("\r\n>>> [MODE SWITCH] PB6/PB7 Hardware active as I3C1 Target (DA: 0x09 @ 3.0MHz SDR) <<<\r\n");
-    fflush(stdout);
+    /* Compact log (< 1ms @ 115200bps) so HostMgmtTask stays responsive to rapid handovers */
+    debug_printf("[BUS] I3C\r\n");
 }
 
 /******************************************************************************
@@ -108,17 +135,40 @@ void bsp_mode_switch_to_i3c(void) {
 **********************************************************************************/
 void bsp_mode_switch_request_i2c(void) {
     s_switch_to_i2c_pending = true;
+    /* Notify whenever scheduler has started: osKernelLocked (vTaskSuspendAll)
+     * is safe for xTaskNotifyFromISR and queues wakeup on xPendingReadyList. */
+    const osKernelState_t st = osKernelGetState();
+    if ((st == osKernelRunning) || (st == osKernelLocked)) {
+        (void)AppEvents_Notify(APP_TASK_HOST, HOST_EVT_MODE_SWITCH);
+    }
 }
 
 /******************************************************************************
 * Function : bsp_mode_switch_request_i3c
 * Arthur: Venom
-* Purpose: Asynchronously request switch to I3C (callable from I2C Reg 0x7C write ISR)
+* Purpose: Asynchronously request switch to I3C (callable from I2C 0x7E snoop ISR)
 * parameter: void -> void
 * memo: None
 **********************************************************************************/
 void bsp_mode_switch_request_i3c(void) {
     s_switch_to_i3c_pending = true;
+    /* Notify whenever scheduler has started: osKernelLocked (vTaskSuspendAll)
+     * is safe for xTaskNotifyFromISR and queues wakeup on xPendingReadyList. */
+    const osKernelState_t st = osKernelGetState();
+    if ((st == osKernelRunning) || (st == osKernelLocked)) {
+        (void)AppEvents_Notify(APP_TASK_HOST, HOST_EVT_MODE_SWITCH);
+    }
+}
+
+/******************************************************************************
+* Function : bsp_mode_switch_has_pending
+* Arthur: Venom
+* Purpose: Check whether a deferred I2C/I3C mode switch request is currently pending
+* parameter: void -> bool (true if switch pending)
+* memo: Used by HostMgmtTask to avoid sleeping with an unhandled handover request
+**********************************************************************************/
+bool bsp_mode_switch_has_pending(void) {
+    return s_switch_to_i2c_pending || s_switch_to_i3c_pending;
 }
 
 /******************************************************************************

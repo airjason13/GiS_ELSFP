@@ -156,6 +156,13 @@ static void Host_ReceiveAndDispatchRequest(uint32_t now_tick)
                  ctx.request.header.request_id,(unsigned)ctx.request.header.opcode,(unsigned)accepted);
 }
 
+/******************************************************************************
+* Function : Dispatcher_Process
+* Arthur: Venom
+* Purpose: Receive worker results, enforce timeout, reply to requester, and chain next dispatch
+* parameter: void -> void
+* memo: Immediately dispatches next queued request once previous result is published
+**********************************************************************************/
 void Dispatcher_Process(void)
 {
     const uint32_t now_tick=osKernelGetTickCount();
@@ -163,7 +170,6 @@ void Dispatcher_Process(void)
     Host_CheckResultTimeout(now_tick);
     if (ctx.result_ready) {
         Host_ReplyToRequester();
-        return;
     }
     if (ctx.waiting_for_result) { return; }
     Host_ReceiveAndDispatchRequest(now_tick);

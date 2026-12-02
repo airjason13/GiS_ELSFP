@@ -5,8 +5,33 @@
   ******************************************************************************
   */
 #include "cmis_regmap.h"
+#include "platform_log.h"
+#include "FreeRTOS.h"
+#include "task.h"
 #include <stdio.h>
 #include <string.h>
+
+/******************************************************************************
+* Function : cmis_crit_enter
+* Arthur: Venom
+* Purpose: Enter BASEPRI critical section masking priority >= 5 (I2C1/I3C1/GPDMA1)
+* parameter: void -> uint32_t (saved BASEPRI mask)
+* memo: Safe in Task, ISR, and pre-RTOS boot contexts
+**********************************************************************************/
+static inline uint32_t cmis_crit_enter(void) {
+    return (uint32_t)taskENTER_CRITICAL_FROM_ISR();
+}
+
+/******************************************************************************
+* Function : cmis_crit_exit
+* Arthur: Venom
+* Purpose: Exit BASEPRI critical section and restore previous interrupt mask
+* parameter: uint32_t saved_mask -> void
+* memo: Paired with cmis_crit_enter
+**********************************************************************************/
+static inline void cmis_crit_exit(uint32_t saved_mask) {
+    taskEXIT_CRITICAL_FROM_ISR((UBaseType_t)saved_mask);
+}
 
 /* Page memory persistent allocations (128 bytes each) */
 static uint8_t s_lower_page[128];
@@ -139,6 +164,8 @@ uint8_t cmis_regmap_get_active_page(void) {
 * memo: None
 **********************************************************************************/
 void cmis_regmap_set_active_page(uint8_t page) {
+    uint32_t saved = cmis_crit_enter();
+
     /* 1. Save currently active upper 128B back into persistent storage */
     uint8_t *cur_storage = get_page_storage(s_active_upper_page);
     memcpy(cur_storage, &s_active_shadow_window[128], 128);
@@ -151,6 +178,8 @@ void cmis_regmap_set_active_page(uint8_t page) {
     /* 3. Load newly selected page into upper 128B of shadow window */
     uint8_t *new_storage = get_page_storage(page);
     memcpy(&s_active_shadow_window[128], new_storage, 128);
+
+    cmis_crit_exit(saved);
 }
 
 /******************************************************************************
@@ -161,8 +190,10 @@ void cmis_regmap_set_active_page(uint8_t page) {
 * memo: None
 **********************************************************************************/
 void cmis_regmap_set_module_state(cmis_module_state_t state) {
+    uint32_t saved = cmis_crit_enter();
     s_lower_page[CMIS_REG_MODULE_STATE] = (uint8_t)state;
     s_active_shadow_window[CMIS_REG_MODULE_STATE] = (uint8_t)state;
+    cmis_crit_exit(saved);
 }
 
 /******************************************************************************
@@ -184,6 +215,7 @@ cmis_module_state_t cmis_regmap_get_module_state(void) {
 * memo: None
 **********************************************************************************/
 void cmis_regmap_commit_write(uint8_t reg_offset, uint16_t len) {
+    uint32_t saved = cmis_crit_enter();
     for (uint16_t i = 0; i < len; i++) {
         uint8_t reg = (reg_offset + i) & 0xFF;
         uint8_t val = s_active_shadow_window[reg];
@@ -201,6 +233,7 @@ void cmis_regmap_commit_write(uint8_t reg_offset, uint16_t len) {
             storage[reg - 128] = val;
         }
     }
+    cmis_crit_exit(saved);
 }
 
 /******************************************************************************
@@ -208,39 +241,57 @@ void cmis_regmap_commit_write(uint8_t reg_offset, uint16_t len) {
 * Arthur: Venom
 * Purpose: Update telemetry data in Lower Page and Upper Page 10h
 * parameter: float temp_c, float vcc_volts, const uint16_t opt_power_uW[8], const uint16_t ldd_current_mA[8] -> void
-* memo: None
+* memo: Computes encodings outside critical section; writes atomically under BASEPRI mask
 **********************************************************************************/
 void cmis_regmap_update_telemetry(float temp_c, float vcc_volts,
                                   const uint16_t opt_power_uW[8],
                                   const uint16_t ldd_current_mA[8]) {
+    /* 1. Perform all floating-point and packing math OUTSIDE the critical section */
     int16_t temp_code = (int16_t)(temp_c * 256.0f);
-    s_lower_page[CMIS_REG_TEMP_MSB] = (uint8_t)(temp_code >> 8);
-    s_lower_page[CMIS_REG_TEMP_LSB] = (uint8_t)(temp_code & 0xFF);
-    s_active_shadow_window[CMIS_REG_TEMP_MSB] = s_lower_page[CMIS_REG_TEMP_MSB];
-    s_active_shadow_window[CMIS_REG_TEMP_LSB] = s_lower_page[CMIS_REG_TEMP_LSB];
+    uint8_t temp_msb = (uint8_t)(temp_code >> 8);
+    uint8_t temp_lsb = (uint8_t)(temp_code & 0xFF);
 
     uint16_t vcc_code = (uint16_t)(vcc_volts * 10000.0f);
-    s_lower_page[CMIS_REG_VCC_MSB] = (uint8_t)(vcc_code >> 8);
-    s_lower_page[CMIS_REG_VCC_LSB] = (uint8_t)(vcc_code & 0xFF);
-    s_active_shadow_window[CMIS_REG_VCC_MSB] = s_lower_page[CMIS_REG_VCC_MSB];
-    s_active_shadow_window[CMIS_REG_VCC_LSB] = s_lower_page[CMIS_REG_VCC_LSB];
+    uint8_t vcc_msb = (uint8_t)(vcc_code >> 8);
+    uint8_t vcc_lsb = (uint8_t)(vcc_code & 0xFF);
 
-    /* Update Page 10h telemetry according to OIF-CMIS-05.4 Table 8-16 */
-    if (opt_power_uW && ldd_current_mA) {
+    bool has_lane_data = (opt_power_uW != NULL) && (ldd_current_mA != NULL);
+    uint8_t lane_buf[32];
+    if (has_lane_data) {
         /* Bytes 0x80..0x8F (Offset 0..15 in Page 10h): 8 Channels Tx Optical Power (0.1 uW LSB) */
         for (int ch = 0; ch < 8; ch++) {
-            s_page_10_lane[ch * 2 + 0] = (uint8_t)(opt_power_uW[ch] >> 8);
-            s_page_10_lane[ch * 2 + 1] = (uint8_t)(opt_power_uW[ch] & 0xFF);
+            lane_buf[ch * 2 + 0] = (uint8_t)(opt_power_uW[ch] >> 8);
+            lane_buf[ch * 2 + 1] = (uint8_t)(opt_power_uW[ch] & 0xFF);
         }
         /* Bytes 0x90..0x9F (Offset 16..31 in Page 10h): 8 Channels Tx Laser Bias Current (2 uA LSB) */
         for (int ch = 0; ch < 8; ch++) {
-            s_page_10_lane[16 + ch * 2 + 0] = (uint8_t)(ldd_current_mA[ch] >> 8);
-            s_page_10_lane[16 + ch * 2 + 1] = (uint8_t)(ldd_current_mA[ch] & 0xFF);
-        }
-        if (s_active_upper_page == CMIS_PAGE_10_LANE_MON) {
-            memcpy(&s_active_shadow_window[128], s_page_10_lane, 128);
+            lane_buf[16 + ch * 2 + 0] = (uint8_t)(ldd_current_mA[ch] >> 8);
+            lane_buf[16 + ch * 2 + 1] = (uint8_t)(ldd_current_mA[ch] & 0xFF);
         }
     }
+
+    /* 2. Commit encoded bytes atomically (< 1 us at 250 MHz) */
+    uint32_t saved = cmis_crit_enter();
+
+    s_lower_page[CMIS_REG_TEMP_MSB] = temp_msb;
+    s_lower_page[CMIS_REG_TEMP_LSB] = temp_lsb;
+    s_active_shadow_window[CMIS_REG_TEMP_MSB] = temp_msb;
+    s_active_shadow_window[CMIS_REG_TEMP_LSB] = temp_lsb;
+
+    s_lower_page[CMIS_REG_VCC_MSB] = vcc_msb;
+    s_lower_page[CMIS_REG_VCC_LSB] = vcc_lsb;
+    s_active_shadow_window[CMIS_REG_VCC_MSB] = vcc_msb;
+    s_active_shadow_window[CMIS_REG_VCC_LSB] = vcc_lsb;
+
+    if (has_lane_data) {
+        memcpy(s_page_10_lane, lane_buf, sizeof(lane_buf));
+        if (s_active_upper_page == CMIS_PAGE_10_LANE_MON) {
+            /* Only update the 32 telemetry bytes (0x80..0x9F), not the full 128B page */
+            memcpy(&s_active_shadow_window[128], lane_buf, sizeof(lane_buf));
+        }
+    }
+
+    cmis_crit_exit(saved);
 }
 
 /******************************************************************************
@@ -251,12 +302,14 @@ void cmis_regmap_update_telemetry(float temp_c, float vcc_volts,
 * memo: None
 **********************************************************************************/
 void cmis_regmap_set_interrupt(uint8_t flag, bool active) {
+    uint32_t saved = cmis_crit_enter();
     if (active) {
         s_lower_page[CMIS_REG_INT_FLAGS] |= flag;
     } else {
-        s_lower_page[CMIS_REG_INT_FLAGS] &= ~flag;
+        s_lower_page[CMIS_REG_INT_FLAGS] &= (uint8_t)(~flag);
     }
     s_active_shadow_window[CMIS_REG_INT_FLAGS] = s_lower_page[CMIS_REG_INT_FLAGS];
+    cmis_crit_exit(saved);
 }
 
 /******************************************************************************
@@ -264,58 +317,63 @@ void cmis_regmap_set_interrupt(uint8_t flag, bool active) {
 * Arthur: Venom
 * Purpose: Dump the contents of a specified page for diagnostic console display
 * parameter: uint16_t page_num -> void
-* memo: None
+* memo: Snapshots page under critical section and outputs via serialized debug_printf
 **********************************************************************************/
 void cmis_regmap_dump_page(uint16_t page_num) {
-    const uint8_t *buf = NULL;
+    static uint8_t dump_snap[CMIS_SHADOW_WINDOW_SIZE];
+    static char line_buf[96];
+    const uint8_t *src = NULL;
     const char *name = "Unknown";
+    uint16_t dump_len = CMIS_PAGE_SIZE;
+    uint16_t addr_base = 0x80;
 
     if (page_num == 0x00) {
-        buf = s_lower_page;
+        src = s_lower_page;
         name = "Lower Page (00h)";
+        addr_base = 0x00;
     } else if (page_num == 0x100) {
-        buf = s_page_00_info;
+        src = s_page_00_info;
         name = "Upper Page 00h (Vendor & Identification)";
     } else if (page_num == 0x101) {
-        buf = s_page_01_caps;
+        src = s_page_01_caps;
         name = "Upper Page 01h (Advertised Capabilities)";
     } else if (page_num == 0x102) {
-        buf = s_page_02_ctrl;
+        src = s_page_02_ctrl;
         name = "Upper Page 02h (Module Control)";
     } else if (page_num == 0x110) {
-        buf = s_page_10_lane;
+        src = s_page_10_lane;
         name = "Upper Page 10h (Lane Telemetry)";
     } else if (page_num == 0x19F) {
-        buf = s_page_9f_cdb;
+        src = s_page_9f_cdb;
         name = "Upper Page 9Fh (CDB / OTA)";
     } else if (page_num == 0xFFFF) {
-        buf = s_active_shadow_window;
+        src = s_active_shadow_window;
         name = "Active 256-Byte Shadow Window (GPDMA Linear View)";
-        printf("\r\n=== CMIS Dump: %s ===\r\n", name);
-        for (uint16_t r = 0; r < 256; r += 16) {
-            printf("  [0x%02X] ", r);
-            for (uint16_t c = 0; c < 16; c++) printf("%02X ", buf[r + c]);
-            printf(" | ");
-            for (uint16_t c = 0; c < 16; c++) {
-                char ch = (char)buf[r + c];
-                printf("%c", (ch >= 32 && ch <= 126) ? ch : '.');
-            }
-            printf("\r\n");
-        }
-        return;
+        dump_len = CMIS_SHADOW_WINDOW_SIZE;
+        addr_base = 0x00;
     }
 
-    if (!buf) return;
-    printf("\r\n=== CMIS Dump: %s ===\r\n", name);
-    for (uint16_t r = 0; r < 128; r += 16) {
-        printf("  [0x%02X] ", (page_num == 0x00) ? r : (0x80 + r));
-        for (uint16_t c = 0; c < 16; c++) printf("%02X ", buf[r + c]);
-        printf(" | ");
-        for (uint16_t c = 0; c < 16; c++) {
-            char ch = (char)buf[r + c];
-            printf("%c", (ch >= 32 && ch <= 126) ? ch : '.');
+    if (!src) return;
+
+    uint32_t saved = cmis_crit_enter();
+    memcpy(dump_snap, src, dump_len);
+    cmis_crit_exit(saved);
+
+    debug_printf("\r\n=== CMIS Dump: %s ===\r\n", name);
+    for (uint16_t r = 0; r < dump_len; r += 16) {
+        int pos = snprintf(line_buf, sizeof(line_buf), "  [0x%02X] ", (unsigned)(addr_base + r));
+        for (uint16_t c = 0; c < 16 && pos < (int)sizeof(line_buf); c++) {
+            pos += snprintf(&line_buf[pos], sizeof(line_buf) - (size_t)pos, "%02X ", dump_snap[r + c]);
         }
-        printf("\r\n");
+        if (pos < (int)sizeof(line_buf)) {
+            pos += snprintf(&line_buf[pos], sizeof(line_buf) - (size_t)pos, " | ");
+        }
+        for (uint16_t c = 0; c < 16 && pos < (int)sizeof(line_buf) - 3; c++) {
+            char ch = (char)dump_snap[r + c];
+            line_buf[pos++] = (ch >= 32 && ch <= 126) ? ch : '.';
+        }
+        line_buf[pos] = '\0';
+        debug_printf("%s\r\n", line_buf);
     }
 }
 
@@ -328,8 +386,10 @@ void cmis_regmap_dump_page(uint16_t page_num) {
 **********************************************************************************/
 void cmis_regmap_set_laser_active_mask(uint8_t active_mask) {
     /* Synchronize both persistent lower page storage and linear shadow window */
+    uint32_t saved = cmis_crit_enter();
     s_lower_page[CMIS_REG_LASER_ACTIVE_MASK] = active_mask;
     s_active_shadow_window[CMIS_REG_LASER_ACTIVE_MASK] = active_mask;
+    cmis_crit_exit(saved);
 }
 
 /******************************************************************************
@@ -374,12 +434,14 @@ uint8_t cmis_regmap_get_lowpwr_override(void) {
 **********************************************************************************/
 bool cmis_regmap_get_lane_telemetry(uint8_t lane, uint16_t *pwr_0_1uW, uint16_t *bias_2uA) {
     if (lane >= 8) return false;
+    uint32_t saved = cmis_crit_enter();
     if (pwr_0_1uW) {
         *pwr_0_1uW = (uint16_t)((s_page_10_lane[lane * 2] << 8) | s_page_10_lane[lane * 2 + 1]);
     }
     if (bias_2uA) {
         *bias_2uA = (uint16_t)((s_page_10_lane[16 + lane * 2] << 8) | s_page_10_lane[16 + lane * 2 + 1]);
     }
+    cmis_crit_exit(saved);
     return true;
 }
 

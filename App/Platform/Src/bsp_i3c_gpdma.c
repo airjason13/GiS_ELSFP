@@ -16,6 +16,8 @@ DMA_HandleTypeDef hdma_i3c1_tx;
 /* State & Bus Info */
 static volatile bool s_da_assigned = false;
 static volatile uint8_t s_dynamic_address = 0;
+static volatile uint32_t s_entdaa_count = 0;
+static volatile uint32_t s_rstdaa_count = 0;
 static volatile uint32_t s_pending_events = 0;
 static volatile uint32_t s_last_error = 0;
 
@@ -167,8 +169,9 @@ static void bsp_i3c_preload_tx_fifo(uint8_t reg) {
 * Function : bsp_i3c_gpdma_init
 * Arthur: Venom
 * Purpose: Initialize I3C1 Peripheral, GPIOs, Clocks, GPDMA1 Channels, and CMIS Regmap
+*          in pure MIPI I3C ENTDAA LISTEN mode (DEVR0.DAVAL = 0, awaiting Host DAA).
 * parameter: void -> void
-* memo: None
+* memo: Pure ENTDAA mode (no pre-assigned DA 0x09)
 **********************************************************************************/
 void bsp_i3c_gpdma_init(void) {
     cmis_regmap_init();
@@ -178,14 +181,23 @@ void bsp_i3c_gpdma_init(void) {
     s_rx_count = 0;
     s_pending_events = 0;
 
+    /* Pure MIPI I3C ENTDAA mode:
+     * Clear DEVR0.DAVAL and DA while I3C1 is disabled so the Target always
+     * enters standard LISTEN state and participates in Host ENTDAA (CCC 0x07)
+     * arbitration for any valid dynamic address (0x09, 0x0A, 0x12, etc.). */
+    LL_I3C_Disable(I3C1);
+    LL_I3C_DisableOwnDynAddress(I3C1);
+    LL_I3C_SetOwnDynamicAddress(I3C1, 0U);
+    LL_I3C_Enable(I3C1);
+
+    s_da_assigned = false;
+    s_dynamic_address = 0U;
+
     bsp_i3c_preload_tx_fifo(0x00);
 
-    /* Arm active target interrupts */
+    /* Arm active target interrupts (including DAUPDIE for ENTDAA/RSTDAA/SETNEWDA) */
     WRITE_REG(hi3c1.Instance->IER, I3C_TARGET_ACTIVE_ITS);
-
-    /* Pre-assign dynamic address 0x09 so master can access immediately upon boot */
-    bsp_i3c_gpdma_assign_da(0x09);
-    hi3c1.State = HAL_I3C_STATE_READY;
+    hi3c1.State = HAL_I3C_STATE_LISTEN;
 }
 
 /******************************************************************************
@@ -200,8 +212,10 @@ void bsp_i3c_gpdma_stop(void) {
     HAL_DMA_Abort(&hdma_i3c1_tx);
     HAL_NVIC_DisableIRQ(I3C1_EV_IRQn);
     HAL_NVIC_DisableIRQ(I3C1_ER_IRQn);
-    LL_I3C_DisableOwnDynAddress(I3C1);
+    /* Disable I3C1 before clearing DEVR0.DAVAL/DA per RM0481 */
     LL_I3C_Disable(I3C1);
+    LL_I3C_DisableOwnDynAddress(I3C1);
+    LL_I3C_SetOwnDynamicAddress(I3C1, 0U);
     s_da_assigned = false;
     s_dynamic_address = 0;
 }
@@ -209,13 +223,20 @@ void bsp_i3c_gpdma_stop(void) {
 /******************************************************************************
 * Function : bsp_i3c_gpdma_reset
 * Arthur: Venom
-* Purpose: Reset I3C1 Target and DMA to clean initial listen state
+* Purpose: Reset I3C1 Target and DMA to clean ENTDAA LISTEN state (DAVAL = 0)
 * parameter: void -> void
-* memo: None
+* memo: Pure ENTDAA mode (no pre-assigned DA 0x09)
 **********************************************************************************/
 void bsp_i3c_gpdma_reset(void) {
     LL_I3C_DisableDMAReq_TX(I3C1);
     HAL_DMA_Abort(&hdma_i3c1_tx);
+
+    /* Pure MIPI I3C ENTDAA mode:
+     * Disable I3C1 first so DEVR0.DAVAL/DA are guaranteed cleared before re-enabling.
+     * Per MIPI I3C v1.1.1, a Target only participates in ENTDAA (CCC 0x07) when DAVAL=0. */
+    LL_I3C_Disable(I3C1);
+    LL_I3C_DisableOwnDynAddress(I3C1);
+    LL_I3C_SetOwnDynamicAddress(I3C1, 0U);
 
     LL_I3C_ClearFlag_FC(I3C1);
     LL_I3C_ClearFlag_ERR(I3C1);
@@ -226,14 +247,14 @@ void bsp_i3c_gpdma_reset(void) {
     LL_I3C_RequestTxFIFOFlush(I3C1);
     LL_I3C_RequestRxFIFOFlush(I3C1);
 
+    s_da_assigned = false;
+    s_dynamic_address = 0U;
     s_current_reg = 0x00;
     s_rx_count = 0;
     bsp_i3c_preload_tx_fifo(0x00);
     WRITE_REG(I3C1->IER, I3C_TARGET_ACTIVE_ITS);
 
-    /* Assign DA 0x09 so master can access immediately without bus re-enumeration */
-    bsp_i3c_gpdma_assign_da(0x09);
-    hi3c1.State = HAL_I3C_STATE_READY;
+    hi3c1.State = HAL_I3C_STATE_LISTEN;
 }
 
 /******************************************************************************
@@ -479,6 +500,7 @@ void bsp_i3c_gpdma_ev_irq_handler(void) {
         if (LL_I3C_IsEnabledOwnDynAddress(I3C1)) {
             s_dynamic_address = (uint8_t)LL_I3C_GetOwnDynamicAddress(I3C1);
             s_da_assigned = true;
+            s_entdaa_count++;
             s_pending_events |= I3C_NOTIFY_DAU;
             hi3c1.State = HAL_I3C_STATE_READY;
             WRITE_REG(I3C1->IER, I3C_TARGET_ACTIVE_ITS);
@@ -489,6 +511,7 @@ void bsp_i3c_gpdma_ev_irq_handler(void) {
              * Request dynamic handover to Legacy I2C mode on PB6/PB7 (Address 0x50) */
             s_dynamic_address = 0;
             s_da_assigned = false;
+            s_rstdaa_count++;
             s_pending_events |= I3C_NOTIFY_DAU;
             bsp_mode_switch_request_i2c();
         }

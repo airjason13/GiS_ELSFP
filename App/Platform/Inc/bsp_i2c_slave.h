@@ -19,7 +19,8 @@
 extern "C" {
 #endif
 
-#define I2C1_SLAVE_ADDRESS_7BIT      0x50
+#define I2C1_SLAVE_ADDRESS_7BIT            0x50
+#define I2C1_SLAVE_ADDRESS_I3C_SNOOP_7BIT  0x7E
 
 /* GPIO Pins for I2C1 Slave: PB6 SCL / PB7 SDA */
 #define I2C1_SCL_PIN                 GPIO_PIN_6
