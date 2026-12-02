@@ -10,7 +10,6 @@ typedef struct {
     uint32_t state;
     uint32_t broadcast_sequence;
     SharedPower_t power;
-    uint32_t sample_tick;
     bool valid;
 } ModuleStatus_t;
 /* Requested configuration; does not indicate actual hardware state. */
@@ -26,13 +25,11 @@ typedef struct {
 typedef struct {
     int32_t bias_uA;
     int32_t optical_power_uW;
-    uint32_t sample_tick;
     bool valid;
 } LaserTelemetry_t;
 typedef struct {
     bool enabled;
     bool apc_active;
-    uint32_t sample_tick;
     bool valid;
 } LaserStatus_t;
 typedef struct {
@@ -43,18 +40,15 @@ typedef struct {
 typedef struct {
     int32_t temperature_mdegC;
     int32_t current_mA;
-    uint32_t sample_tick;
     bool valid;
 } TecTelemetry_t;
 typedef struct {
     uint32_t alarm_bits;
     uint32_t warning_bits;
-    uint32_t sample_tick;
     bool valid;
 } AlarmStatus_t;
 typedef struct {
     uint32_t latched_bits;
-    uint32_t sample_tick;
     bool valid;
 } FaultStatus_t;
 typedef struct {
@@ -62,7 +56,6 @@ typedef struct {
     uint32_t last_events;
     uint32_t observed_module_state;
     uint32_t module_event_sequence;
-    uint32_t sample_tick;
     uint32_t failures;
     bool valid;
 } TaskSharedStatus_t;
@@ -89,8 +82,7 @@ typedef struct {
  * false on NULL/uninitialized/lock failure. Never use failed read output.
  * No internal pointers escape. Writers must obey ownership by convention:
  * Module: MSM; Laser: LaserAPC; TEC: ThermalTEC; Alarm: Supervision;
- * Fault: Safety only. These APIs do not provide access-control enforcement.
- * sample_tick is caller-supplied RTOS acquisition time, not publish time. */
+ * Fault: Safety only. These APIs do not provide access-control enforcement. */
 bool SharedData_Init(void);
 bool SharedData_GetLaserLane(uint8_t lane, LaserLaneData_t *value);
 bool SharedData_UpdateLaserActual(uint8_t lane, const LaserStatus_t *value);
@@ -111,6 +103,6 @@ bool SharedData_GetSnapshot(SharedSnapshot_t *snapshot);
 /* Safety must first make hardware safe; publication is not the interlock.
  * On failure retain pending fault bits and retry. Clear only after Safety
  * validates recovery; a Host reset request must not call Clear directly. */
-bool SharedData_LatchFault(uint32_t bits, uint32_t sample_tick);
-bool SharedData_ClearFault(uint32_t bits, uint32_t sample_tick);
+bool SharedData_LatchFault(uint32_t bits);
+bool SharedData_ClearFault(uint32_t bits);
 #endif

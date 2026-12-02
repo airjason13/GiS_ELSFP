@@ -28,7 +28,6 @@ typedef struct {
 
 static void Cmd_GetSystemStatus(unsigned argc, char *const argv[]);
 static void Cmd_GetElsfpStatus(unsigned argc, char *const argv[]);
-static void Cmd_GetMsmStatus(unsigned argc, char *const argv[]);
 
 
 /* Add one row + one handler. Dispatch and help both use this table.
@@ -189,13 +188,6 @@ static void Cmd_GetElsfpStatus(unsigned argc, char *const argv[])
     (void)argc;
     (void)argv;
     ElsfpAllCmd_Status();
-}
-
-static void Cmd_GetMsmStatus(unsigned argc, char *const argv[])
-{
-    (void)argc;
-    (void)argv;
-    MsmCmd_Status();
 }
 
 void CommandParser_Parse(const char *line)

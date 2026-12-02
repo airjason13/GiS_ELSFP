@@ -23,7 +23,7 @@ void SafetyTask_Run(void *argument)
              * TODO: populate pending_faults from actual protection checks. */
         }
         if (pending_faults != 0U) {
-            if (SharedData_LatchFault(pending_faults, osKernelGetTickCount())) {
+            if (SharedData_LatchFault(pending_faults)) {
                 pending_faults=0U;
                 pending_targets |= APP_TASK_BIT(APP_TASK_HOST) | APP_TASK_BIT(APP_TASK_MSM);
             } else { ++ctx.status.failures; }

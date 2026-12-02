@@ -17,7 +17,7 @@ void SupervisionTask_Run(void *argument)
     bool published = false, notify_pending = false;
     for (;;) {
         if (AppTask_ReadSnapshot(&ctx)) {
-            AlarmStatus_t alarm = {.sample_tick=osKernelGetTickCount()};
+            AlarmStatus_t alarm = {0};
             Ddm_Evaluate(&ctx.snapshot, &alarm);
             /* TODO: real thresholds/hysteresis/validity before production use.
              * Until thresholds are implemented, alarm remains invalid. */

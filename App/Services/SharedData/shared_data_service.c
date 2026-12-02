@@ -5,12 +5,11 @@
 #include <stddef.h>
 
 bool SharedDataService_PublishTec(int32_t temperature_mdegC, int32_t current_mA,
-                             uint32_t acquired_tick, bool measurement_valid)
+                                  bool measurement_valid)
 {
     const TecTelemetry_t sample = {
         .temperature_mdegC = temperature_mdegC,
         .current_mA = current_mA,
-        .sample_tick = acquired_tick,
         .valid = measurement_valid
     };
     return SharedData_UpdateTec(&sample);
@@ -32,13 +31,12 @@ bool SharedDataService_PrintSnapshot(void)
                         snapshot.tec.current_mA) >= 0;
 }
 
-bool SharedDataService_PublishFaults(uint32_t *pending_bits, uint32_t new_bits,
-                               uint32_t sample_tick)
+bool SharedDataService_PublishFaults(uint32_t *pending_bits, uint32_t new_bits)
 {
     if (pending_bits == NULL) { return false; }
     *pending_bits |= new_bits;
     if (*pending_bits == 0U) { return true; }
-    if (!SharedData_LatchFault(*pending_bits, sample_tick)) {
+    if (!SharedData_LatchFault(*pending_bits)) {
         return false; /* Retry later from SafetyTask, without delaying shutdown. */
     }
     *pending_bits = 0U;

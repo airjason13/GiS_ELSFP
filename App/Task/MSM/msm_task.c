@@ -42,10 +42,6 @@ typedef struct {
     bool command_pending;
     bool result_ready;
     bool state_selected;
-#if MSM_DEBUG_ENABLE
-    uint32_t last_status_tick;
-    uint32_t status_interval;
-#endif
 } MsmTaskContext_t;
 
 /* ==================== Initialization ==================== */
@@ -140,7 +136,6 @@ static void Msm_PublishState(MsmTaskContext_t *ctx)
         .state = (uint32_t)ctx->machine.state,
         .power = MsmOps_GetPowerMode()==MSM_POWER_MODE_HIGH ?
                  SHARED_POWER_HIGH : SHARED_POWER_LOW,
-        .sample_tick = osKernelGetTickCount(),
         .valid = true,
         .broadcast_sequence = ctx->state_sequence + 1U
     };

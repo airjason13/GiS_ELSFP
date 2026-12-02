@@ -39,13 +39,12 @@ void SystemCmd_Status(void)
         debug_printf("[CMD] shared data unavailable\r\n");
         return;
     }
-    const uint32_t now = osKernelGetTickCount();
     static char stack_text[11];
-    debug_printf("\r\n=== ELSFP Monitor | Now %" PRIu32 "  ===\r\n", now);
-    debug_printf("%-14s | %10s | %10s | %3s | %8s | %10s | %10s | %s\r\n",
+    debug_printf("\r\n=== ELSFP Monitor ===\r\n");
+    debug_printf("%-14s | %10s | %10s | %3s | %8s | %10s | %s\r\n",
                  "Task", "Loops", "Events(hex)", "MSM", "Failures",
-                 "Age(tick)", "StackMin B", "Stack");
-    debug_printf("---------------+------------+------------+-----+----------+------------+------------+------\r\n");
+                 "StackMin B", "Stack");
+    debug_printf("---------------+------------+------------+-----+----------+------------+------\r\n");
     for (uint32_t i = 0U; i < APP_TASK_COUNT; ++i) {
         const TaskSharedStatus_t *status = &snapshot.task[i];
         uint32_t stack_min_free;
@@ -58,15 +57,15 @@ void SystemCmd_Status(void)
             stack_text[1] = '\0';
         }
         if (!status->valid) {
-            debug_printf("%-14s | %10s | %10s | %3s | %8s | %10s | %10s | %s (unpublished)\r\n",
-                         task_names[i], "-", "-", "-", "-", "-", stack_text, stack_state);
+            debug_printf("%-14s | %10s | %10s | %3s | %8s | %10s | %s (unpublished)\r\n",
+                         task_names[i], "-", "-", "-", "-", stack_text, stack_state);
             continue;
         }
         debug_printf("%-14s | %10" PRIu32 " | 0x%08" PRIX32
-                     " | %3" PRIu32 " | %8" PRIu32 " | %10" PRIu32 " | %10s | %s\r\n",
+                     " | %3" PRIu32 " | %8" PRIu32 " | %10s | %s\r\n",
                      task_names[i], status->iterations, status->last_events,
                      status->observed_module_state, status->failures,
-                     (uint32_t)(now - status->sample_tick), stack_text, stack_state);
+                     stack_text, stack_state);
     }
     debug_printf("StackMin = minimum free bytes; LOW! <= %u bytes; MSM = observed state ID\r\n",
                  (unsigned)CMD_STACK_WARN_BYTES);

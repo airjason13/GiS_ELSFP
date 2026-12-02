@@ -30,15 +30,14 @@ bool AppTask_ReadSnapshot(AppTaskRuntime_t *ctx)
 void AppTask_PublishStatus(AppTaskRuntime_t *ctx, AppTaskId_t owner)
 {
     if (ctx->msm_sync_log_pending) {
-        if ((unsigned)owner<APP_TASK_COUNT) {
-            debug_printf("[MSM SYNC] %s: state=%s (%" PRIu32 ") seq=%" PRIu32 "\r\n",
-                         task_names[owner],
-                         MsmCore_StateName((MsmState_t)ctx->status.observed_module_state),
-                         ctx->status.observed_module_state, ctx->status.module_event_sequence);
-        }
+        //if ((unsigned)owner<APP_TASK_COUNT) {
+        //    debug_printf("[MSM SYNC] %s: state=%s (%" PRIu32 ") seq=%" PRIu32 "\r\n",
+        //                 task_names[owner],
+        //                 MsmCore_StateName((MsmState_t)ctx->status.observed_module_state),
+        //                 ctx->status.observed_module_state, ctx->status.module_event_sequence);
+        //}
         ctx->msm_sync_log_pending=false;
     }
-    ctx->status.sample_tick = osKernelGetTickCount();
     ctx->status.valid = true;
     if (!SharedData_UpdateTask(owner, &ctx->status)) { ++ctx->status.failures; }
 }
