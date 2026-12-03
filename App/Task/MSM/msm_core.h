@@ -27,7 +27,6 @@ typedef struct {
 typedef struct {
     bool reset;      /* Software request to restart MSM -> ResetS. */
     bool low_power;  /* Host / CMIS -> LowPwrS. */
-    bool power_down; /* MSM condition -> LowPwrExS; safe to leave Ready. */
 } MsmRequest_t;
 
 typedef struct {

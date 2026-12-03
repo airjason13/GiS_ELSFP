@@ -1,8 +1,12 @@
 #include "msm_ops.h"
+#include <stddef.h>
 
 static MsmPowerMode_t current_power_mode = MSM_POWER_MODE_LOW;
-
 static MsmActionCompletion_t completion;
+/* Persistent requests written by formal Signal APIs and read by MsmTask. */
+static MsmSignals_t signals = {
+    .request.low_power = true
+};
 
 void MsmOps_SetPowerMode(MsmPowerMode_t mode)
 {
@@ -30,20 +34,48 @@ MsmPowerMode_t MsmOps_GetPowerMode(void)
     return current_power_mode;
 }
 
+/* ==================== Formal MSM Inputs ==================== */
+void MsmOps_SignalSoftwareReset(bool asserted)
+{
+    signals.request.reset = asserted;
+}
+
+void MsmOps_SignalLowPowerRequest(bool asserted)
+{
+    signals.request.low_power = asserted;
+}
+
+void MsmOps_SignalSafetyFault(bool active)
+{
+    signals.fault_active = active;
+}
+
+bool MsmOps_GetSoftwareResetRequest(void)
+{
+    return signals.request.reset;
+}
+
+bool MsmOps_GetLowPowerRequest(void)
+{
+    return signals.request.low_power;
+}
+
+bool MsmOps_GetSafetyFault(void)
+{
+    return signals.fault_active;
+}
 
 void MsmOps_ReadSignals(const MsmCore_t *msm, MsmSignals_t *signals_in)
 {
     (void)msm;
-    /* TODO: read request.reset from the software reset request source.
-     * TODO: read fault_active from the latched fault owner.
-     * TODO: derive request.low_power from LowPwrS.
-     * TODO: derive request.power_down from LowPwrExS.
+    if (signals_in == NULL) {
+        return;
+    }
+    /* Fault publication is combined by MsmTask with Safety's fault latch.
      * Completion values are synchronous for the current framework. Replace
      * them with actual hardware completion checks when operations become async. */
-    *signals_in = (MsmSignals_t){
-        .request.low_power = true,
-        .completion = completion
-    };
+    *signals_in = signals;
+    signals_in->completion = completion;
 }
 
 /* ==================== State Actions ==================== */

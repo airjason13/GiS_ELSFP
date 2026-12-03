@@ -2,6 +2,7 @@
 #include "cmd_request.h"
 #include "msm_core.h"
 #include "msm_task.h"
+#include "msm_ops.h"
 #include "platform_log.h"
 #include "shared_data.h"
 #include <inttypes.h>
@@ -34,6 +35,27 @@ void Cmd_GetMsmStatus(unsigned argc, char *const argv[])
     if (ReadMsmSnapshot(&snapshot)) { PrintMsmStatus(&snapshot); }
 }
 
+void Cmd_GetMsmReset(unsigned argc, char *const argv[])
+{
+    (void)argc;
+    (void)argv;
+    debug_printf("[CMD] MSM reset=%u\r\n", MsmOps_GetSoftwareResetRequest() ? 1U : 0U);
+}
+
+void Cmd_GetMsmLowPower(unsigned argc, char *const argv[])
+{
+    (void)argc;
+    (void)argv;
+    debug_printf("[CMD] MSM lowpower=%u\r\n", MsmOps_GetLowPowerRequest() ? 1U : 0U);
+}
+
+void Cmd_GetMsmFault(unsigned argc, char *const argv[])
+{
+    (void)argc;
+    (void)argv;
+    debug_printf("[CMD] MSM fault=%u\r\n", MsmOps_GetSafetyFault() ? 1U : 0U);
+}
+
 typedef struct {
     AppOpcode_t opcode;
     uint32_t value;
@@ -53,7 +75,7 @@ static void SubmitSignal(AppOpcode_t opcode, const char *text)
         return;
     }
     const MsmSetting_t setting={.opcode=opcode,.value=(uint32_t)(text[0]-'0')};
-    debug_printf("[CMD] MSM software test input; hardware completion is simulated\r\n");
+    debug_printf("[CMD] MSM signal request; hardware completion is simulated\r\n");
     (void)CmdRequest_Send(opcode,SendMsmSetting,&setting);
 }
 

@@ -19,7 +19,10 @@ bool MsmTask_SetState(MsmState_t state, AppTaskId_t source, uint32_t id)
 
 bool MsmTask_SetSignal(AppOpcode_t opcode, uint32_t value, AppTaskId_t source, uint32_t id)
 {
-    if (value>1U || opcode<APP_CMD_MSM_RESET || opcode>APP_CMD_MSM_FAULT) { return false; }
+    const bool supported = opcode==APP_CMD_MSM_RESET ||
+                           opcode==APP_CMD_MSM_LOWPOWER ||
+                           opcode==APP_CMD_MSM_FAULT;
+    if (value>1U || !supported) { return false; }
     HostCmdMsg_t request={.header={.request_id=id,.opcode=opcode,.source=source},
                           .length=sizeof(value)};
     memcpy(request.data,&value,sizeof(value));
@@ -72,14 +75,14 @@ static int32_t Msm_ExecuteCommand(MsmTaskContext_t *ctx, const MsmMsg_t *command
     case APP_CMD_MSM_SET_STATE:
         return MsmTest_SetState(&ctx->machine, command->value);
     case APP_CMD_MSM_RESET:
-        return MsmTest_SetSignal(MSM_TEST_SIGNAL_RESET_REQUESTED,
-                                 command->value != 0U);
+        MsmOps_SignalSoftwareReset(command->value != 0U);
+        return APP_RESULT_OK;
     case APP_CMD_MSM_LOWPOWER:
-        return MsmTest_SetSignal(MSM_TEST_SIGNAL_LOW_POWER_REQUESTED,
-                                 command->value != 0U);
+        MsmOps_SignalLowPowerRequest(command->value != 0U);
+        return APP_RESULT_OK;
     case APP_CMD_MSM_FAULT:
-        return MsmTest_SetSignal(MSM_TEST_SIGNAL_FAULT_ACTIVE,
-                                 command->value != 0U);
+        MsmOps_SignalSafetyFault(command->value != 0U);
+        return APP_RESULT_OK;
     default:
         return APP_RESULT_UNSUPPORTED;
     }
@@ -109,7 +112,6 @@ static void Msm_UpdateState(MsmTaskContext_t *ctx)
 {
     MsmSignals_t signals_in;
     MsmOps_ReadSignals(&ctx->machine, &signals_in);
-    MsmTest_ApplySignals(&signals_in);
     if (AppTask_ReadSnapshot(&ctx->runtime) && ctx->runtime.snapshot.fault.reported) {
         signals_in.fault_active |= ctx->runtime.snapshot.fault.latched_bits != 0U;
     }

@@ -34,6 +34,13 @@ bool MsmCore_ChangeState(MsmCore_t *msm, MsmState_t next)
     return true;
 }
 
+/* LowPwrExS is an internal MSM transition condition. ELSFP has no DPSM yet,
+ * so an asserted Host LowPwrS is sufficient to start the power-down path. */
+static bool MsmCore_LowPowerExitActive(const MsmSignals_t *signals_in)
+{
+    return signals_in->request.low_power;
+}
+
 /* Transition rules only; hardware actions belong to the entry/exit hooks. */
 bool MsmCore_Step(MsmCore_t *msm, const MsmSignals_t *signals_in)
 {
@@ -67,7 +74,7 @@ bool MsmCore_Step(MsmCore_t *msm, const MsmSignals_t *signals_in)
     case MSM_MODULE_READY:
         if (signals_in->request.reset) { next = MSM_RESETTING; }
         else if (signals_in->fault_active) { next = MSM_MODULE_FAULT; }
-        else if (signals_in->request.power_down) { next = MSM_MODULE_PWR_DN; }
+        else if (MsmCore_LowPowerExitActive(signals_in)) { next = MSM_MODULE_PWR_DN; }
         break;
     case MSM_MODULE_PWR_DN:
         if (signals_in->request.reset) { next = MSM_RESETTING; }
