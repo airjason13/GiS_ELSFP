@@ -110,7 +110,7 @@ static void Msm_UpdateState(MsmTaskContext_t *ctx)
     MsmSignals_t signals_in;
     MsmOps_ReadSignals(&ctx->machine, &signals_in);
     MsmTest_ApplySignals(&signals_in);
-    if (AppTask_ReadSnapshot(&ctx->runtime) && ctx->runtime.snapshot.fault.valid) {
+    if (AppTask_ReadSnapshot(&ctx->runtime) && ctx->runtime.snapshot.fault.reported) {
         signals_in.fault_active |= ctx->runtime.snapshot.fault.latched_bits != 0U;
     }
 #if MSM_DEBUG_ENABLE
@@ -136,7 +136,7 @@ static void Msm_PublishState(MsmTaskContext_t *ctx)
         .state = (uint32_t)ctx->machine.state,
         .power = MsmOps_GetPowerMode()==MSM_POWER_MODE_HIGH ?
                  SHARED_POWER_HIGH : SHARED_POWER_LOW,
-        .valid = true,
+        .published = true,
         .broadcast_sequence = ctx->state_sequence + 1U
     };
     if (!SharedData_UpdateModule(&module)) {

@@ -16,7 +16,7 @@ static bool ReadMsmSnapshot(SharedSnapshot_t *snapshot)
 
 static void PrintMsmStatus(const SharedSnapshot_t *snapshot)
 {
-    if (!snapshot->module.valid) {
+    if (!snapshot->module.published) {
         debug_printf("[CMD] module: not published\r\n");
         return;
     }

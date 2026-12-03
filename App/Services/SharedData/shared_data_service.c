@@ -5,12 +5,12 @@
 #include <stddef.h>
 
 bool SharedDataService_PublishTec(int32_t temperature_mdegC, int32_t current_mA,
-                                  bool measurement_valid)
+                                  bool measurement_available)
 {
     const TecTelemetry_t sample = {
         .temperature_mdegC = temperature_mdegC,
         .current_mA = current_mA,
-        .valid = measurement_valid
+        .measurement_available = measurement_available
     };
     return SharedData_UpdateTec(&sample);
 }
@@ -22,8 +22,8 @@ bool SharedDataService_PrintSnapshot(void)
         return false; /* Never consume an unsuccessful read. */
     }
     /* Snapshot copy is complete; logging happens WITHOUT the shared mutex. */
-    if (!snapshot.tec.valid) {
-        return debug_printf("[Shared] TEC data invalid\r\n") >= 0;
+    if (!snapshot.tec.measurement_available) {
+        return debug_printf("[Shared] TEC measurement unavailable\r\n") >= 0;
     }
     return debug_printf("[Shared] rev=%" PRIu32 " temp=%" PRId32
                         " mdegC current=%" PRId32 " mA\r\n",

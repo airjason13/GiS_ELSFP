@@ -56,7 +56,7 @@ void SystemCmd_Status(void)
             stack_text[0] = '-';
             stack_text[1] = '\0';
         }
-        if (!status->valid) {
+        if (!status->published) {
             debug_printf("%-14s | %10s | %10s | %3s | %8s | %10s | %s (unpublished)\r\n",
                          task_names[i], "-", "-", "-", "-", stack_text, stack_state);
             continue;

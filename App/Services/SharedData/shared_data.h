@@ -5,79 +5,94 @@
 #include "task_ids.h"
 #include "app_msg_types.h"
 
+/* ========== MSM Shared Memory ========== */
 typedef enum { SHARED_POWER_UNKNOWN=0, SHARED_POWER_LOW, SHARED_POWER_HIGH } SharedPower_t;
 typedef struct {
     uint32_t state;
     uint32_t broadcast_sequence;
     SharedPower_t power;
-    bool valid;
+    bool published; /* MSM has published module data at least once. */
 } ModuleStatus_t;
+
+/* ========== Laser Shared Memory ========== */
 /* Requested configuration; does not indicate actual hardware state. */
 typedef struct {
-    bool enable; /* Defaults to disabled. */
+    bool enable;
     int32_t bias_uA;
     int32_t power_uW;
     bool apc;
-    bool bias_valid;
-    bool power_valid;
-    bool apc_valid;
 } LaserRequest_t;
 typedef struct {
     int32_t bias_uA;
     int32_t optical_power_uW;
-    bool valid;
+    bool measurement_available; /* Laser measurement is available. */
 } LaserTelemetry_t;
 typedef struct {
     bool enabled;
     bool apc_active;
-    bool valid;
+    bool confirmed; /* Laser Task confirmed the actual operating state. */
 } LaserStatus_t;
 typedef struct {
     LaserRequest_t requested; /* Requested settings. */
     LaserStatus_t actual; /* Confirmed operating state. */
     LaserTelemetry_t measured; /* Measured current and power. */
 } LaserLaneData_t;
+
+/* ========== TEC Shared Memory ========== */
 typedef struct {
     int32_t temperature_mdegC;
     int32_t current_mA;
-    bool valid;
+    bool measurement_available; /* ThermalTEC Task measured telemetry. */
 } TecTelemetry_t;
+
+/* ========== DDM Shared Memory ========== */
 typedef struct {
     uint32_t alarm_bits;
     uint32_t warning_bits;
-    bool valid;
+    bool evaluated; /* SupervisionDDM completed an alarm evaluation. */
 } AlarmStatus_t;
+
+/* ========== Safety Shared Memory ========== */
 typedef struct {
     uint32_t latched_bits;
-    bool valid;
+    bool reported; /* Safety Task has published the fault latch state. */
 } FaultStatus_t;
+
+/* ========== Command Result Shared Memory ========== */
+typedef struct {
+    ControlResultMsg_t message;
+    bool available; /* HostMgmt stored a command result for this requester. */
+} CommandResultStatus_t;
+
+/* ========== Task Runtime Shared Memory ========== */
 typedef struct {
     uint32_t iterations;
     uint32_t last_events;
     uint32_t observed_module_state;
     uint32_t module_event_sequence;
     uint32_t failures;
-    bool valid;
+    bool published; /* Owning Task has published runtime data. */
 } TaskSharedStatus_t;
-typedef struct {
-    ControlResultMsg_t message;
-    bool valid;
-} CommandResultStatus_t;
 
+/* ========== Shared Memory Snapshot ========== */
 typedef struct {
-    /* Host writes completion mailboxes; one outstanding command per source. */
+    /* HostMgmt writes completion mailboxes; one outstanding command per source. */
     CommandResultStatus_t result[APP_TASK_COUNT];
+    /* Every task publishes its own runtime monitor slot. */
     TaskSharedStatus_t task[APP_TASK_COUNT];
+    /* MSM publishes module state and power mode. */
     ModuleStatus_t module;
+    /* LaserAPC publishes request, confirmed state, and measurements per lane. */
     LaserLaneData_t laser[LASER_LANE_COUNT];
+    /* ThermalTEC, SupervisionDDM, and Safety each publish their own section. */
     TecTelemetry_t tec;
     AlarmStatus_t alarm;
     FaultStatus_t fault;
     uint32_t revision;
 } SharedSnapshot_t;
 
-/* Init once before tasks run. Enable defaults to disabled; other request
- * fields and published status/measurement sections start invalid.
+/* Init once before tasks run. It applies centralized safe defaults: Laser
+ * requests disabled, unknown module power, and unavailable runtime data.
  * Remaining APIs are task-only, use a finite 10 ms mutex wait, and return
  * false on NULL/uninitialized/lock failure. Never use failed read output.
  * No internal pointers escape. Writers must obey ownership by convention:

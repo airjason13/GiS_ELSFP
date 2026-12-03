@@ -14,13 +14,13 @@ void HostMgmtTask_Run(void *argument)
             /* Independent branches: multiple event bits may arrive together.
              * Failed snapshots retain pending events for retry on next cycle. */
             if ((pending & HOST_EVT_FAULT) != 0U) {
-                debug_printf("[HOST] Safety sync: valid=%u fault=0x%08" PRIx32 "\r\n",
-                    (unsigned)ctx.snapshot.fault.valid, ctx.snapshot.fault.latched_bits);
+                debug_printf("[HOST] Safety sync: reported=%u fault=0x%08" PRIx32 "\r\n",
+                    (unsigned)ctx.snapshot.fault.reported, ctx.snapshot.fault.latched_bits);
             }
             if ((pending & HOST_EVT_STATUS) != 0U) {
-                debug_printf("[HOST] DDM sync: valid=%u alarm=0x%08" PRIx32
+                debug_printf("[HOST] DDM sync: evaluated=%u alarm=0x%08" PRIx32
                              " warning=0x%08" PRIx32 "\r\n",
-                    (unsigned)ctx.snapshot.alarm.valid, ctx.snapshot.alarm.alarm_bits,
+                    (unsigned)ctx.snapshot.alarm.evaluated, ctx.snapshot.alarm.alarm_bits,
                     ctx.snapshot.alarm.warning_bits);
             }
             /* TODO: map current state/results into CMIS Register Shadow. */

@@ -40,7 +40,7 @@ void CmdRequest_ProcessResult(void)
     static SharedSnapshot_t snapshot;
     if (!pending || !SharedData_GetSnapshot(&snapshot)) { return; }
     const CommandResultStatus_t *result=&snapshot.result[APP_TASK_CMD];
-    if (!result->valid || result->message.header.request_id!=pending_id ||
+    if (!result->available || result->message.header.request_id!=pending_id ||
         result->message.header.opcode!=pending_opcode) { return; }
     const char *state;
     switch (result->message.status) {

@@ -17,7 +17,7 @@ bool AppTask_ReadSnapshot(AppTaskRuntime_t *ctx)
         ++ctx->status.failures;
         return false;
     }
-    if (ctx->snapshot.module.valid) {
+    if (ctx->snapshot.module.published) {
         ctx->status.observed_module_state = ctx->snapshot.module.state;
         if (ctx->module_event_pending) {
             ctx->status.module_event_sequence = ctx->snapshot.module.broadcast_sequence;
@@ -38,7 +38,7 @@ void AppTask_PublishStatus(AppTaskRuntime_t *ctx, AppTaskId_t owner)
         //}
         ctx->msm_sync_log_pending=false;
     }
-    ctx->status.valid = true;
+    ctx->status.published = true;
     if (!SharedData_UpdateTask(owner, &ctx->status)) { ++ctx->status.failures; }
 }
 void AppTask_WaitEvents(AppTaskRuntime_t *ctx, uint32_t mask, uint32_t timeout_ms)

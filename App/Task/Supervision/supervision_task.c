@@ -5,8 +5,8 @@ static void Ddm_Evaluate(const SharedSnapshot_t *snapshot, AlarmStatus_t *alarm)
 {
     (void)snapshot;
     /* TODO: configure actual alarm/warning limits and hysteresis; fill bits
-     * and set valid only after the required input data can be evaluated. */
-    alarm->valid = false;
+     * and set evaluated only after the required input data can be evaluated. */
+    alarm->evaluated = false;
 }
 
 void SupervisionTask_Run(void *argument)
@@ -19,9 +19,9 @@ void SupervisionTask_Run(void *argument)
         if (AppTask_ReadSnapshot(&ctx)) {
             AlarmStatus_t alarm = {0};
             Ddm_Evaluate(&ctx.snapshot, &alarm);
-            /* TODO: real thresholds/hysteresis/validity before production use.
-             * Until thresholds are implemented, alarm remains invalid. */
-            const bool changed = !published || alarm.valid != last.valid ||
+            /* TODO: real thresholds/hysteresis before production use.
+             * Until thresholds are implemented, alarm remains unevaluated. */
+            const bool changed = !published || alarm.evaluated != last.evaluated ||
                 alarm.alarm_bits != last.alarm_bits || alarm.warning_bits != last.warning_bits;
             if (SharedData_UpdateAlarm(&alarm)) {
                 last = alarm; published = true;

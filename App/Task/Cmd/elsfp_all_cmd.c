@@ -16,7 +16,7 @@ static bool ReadSnapshot(void)
 
 static void PrintModule(void)
 {
-    if (!snapshot.module.valid) {
+    if (!snapshot.module.published) {
         debug_printf("[CMD] module: not published\r\n");
         return;
     }
@@ -32,11 +32,10 @@ void ElsfpAllCmd_Status(void)
     for (uint8_t lane=0; lane<LASER_LANE_COUNT; ++lane) {
         LaserCmd_PrintLane(lane,&snapshot.laser[lane]);
     }
-    if (snapshot.tec.valid) {
+    if (snapshot.tec.measurement_available) {
         debug_printf("[CMD] TEC: temp=%" PRId32 " mdegC current=%" PRId32 " mA\r\n",
                      snapshot.tec.temperature_mdegC, snapshot.tec.current_mA);
     } else { debug_printf("[CMD] TEC: not published\r\n"); }
-    debug_printf("[CMD] Fault: valid=%u latched=0x%08" PRIX32 "\r\n",
-                 (unsigned)snapshot.fault.valid, snapshot.fault.latched_bits);
+    debug_printf("[CMD] Fault: reported=%u latched=0x%08" PRIX32 "\r\n",
+                 (unsigned)snapshot.fault.reported, snapshot.fault.latched_bits);
 }
-
