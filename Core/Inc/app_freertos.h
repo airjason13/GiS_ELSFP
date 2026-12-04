@@ -74,14 +74,14 @@ extern osMessageQueueId_t MsmMsgQueueHandle;
 
 /* USER CODE END FunctionPrototypes */
 
-void CmdHandleTask(void *argument);
+void StartCmdHandleTask(void *argument);
 void StartSafetyTask(void *argument);
 void StartHostMgmtTask(void *argument);
 void StartLaserApcTask(void *argument);
 void StartThermalTecTask(void *argument);
 void StartSupervisionDDMTask(void *argument);
-void StorageTask (void *argument);
-void StartTask08(void *argument);
+void StartStorageTask (void *argument);
+void StartMsmTask(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 

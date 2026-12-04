@@ -14,8 +14,7 @@ static bool Tec_ReadTelemetry(TecTelemetry_t *sample)
     /* Simulated 25.0 C nominal module temperature and 350 mA TEC operating current */
     sample->temperature_mdegC = 25000;
     sample->current_mA = 350;
-    sample->sample_tick = osKernelGetTickCount();
-    sample->valid = true;
+    sample->measurement_available = true;
     return true;
 }
 
@@ -33,6 +32,6 @@ void ThermalTask_Run(void *argument)
             }
         }
         AppTask_PublishStatus(&ctx, APP_TASK_TEC);
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE, 100U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 100U);
     }
 }

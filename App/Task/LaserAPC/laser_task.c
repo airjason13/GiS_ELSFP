@@ -25,8 +25,7 @@ static bool Laser_ReadTelemetry(uint8_t lane, bool enabled, LaserTelemetry_t *sa
         sample->optical_power_uW = 0;
         sample->bias_uA = 0;
     }
-    sample->sample_tick = osKernelGetTickCount();
-    sample->valid = true;
+    sample->measurement_available = true;
     return true;
 }
 
@@ -85,7 +84,7 @@ void LaserTask_Run(void *argument)
             /* Observe module/fault snapshot and publish measured telemetry for all lanes */
             LaserTelemetry_t samples[LASER_LANE_COUNT];
             for (uint8_t lane = 0; lane < LASER_LANE_COUNT; ++lane) {
-                bool en = ctx.snapshot.laser[lane].actual.valid && ctx.snapshot.laser[lane].actual.enabled;
+                bool en = ctx.snapshot.laser[lane].actual.confirmed && ctx.snapshot.laser[lane].actual.enabled;
                 Laser_ReadTelemetry(lane, en, &samples[lane]);
             }
             if (!SharedData_UpdateAllLaserMeasured(samples)) {
@@ -94,7 +93,7 @@ void LaserTask_Run(void *argument)
         }
 
         AppTask_PublishStatus(&ctx, APP_TASK_LASER);
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE | APP_EVT_COMMAND, 100U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE | APP_EVT_COMMAND, 100U);
     }
 }
 

@@ -38,16 +38,13 @@ void LaserCmd_PrintLane(uint8_t lane, const LaserLaneData_t *data)
     const LaserRequest_t *c=&data->requested;
     debug_printf("[CMD] Laser Lane %u requested (hardware not applied):\r\n",(unsigned)lane+1U);
     debug_printf("  enable=%u\r\n",(unsigned)c->enable);
-    if (c->bias_valid) { debug_printf("  bias=%" PRId32 " uA\r\n",c->bias_uA); }
-    else { debug_printf("  bias=not configured\r\n"); }
-    if (c->power_valid) { debug_printf("  power=%" PRId32 " uW\r\n",c->power_uW); }
-    else { debug_printf("  power=not configured\r\n"); }
-    if (c->apc_valid) { debug_printf("  apc=%u\r\n",(unsigned)c->apc); }
-    else { debug_printf("  apc=not configured\r\n"); }
-    if (data->actual.valid) {
+    debug_printf("  bias=%" PRId32 " uA\r\n",c->bias_uA);
+    debug_printf("  power=%" PRId32 " uW\r\n",c->power_uW);
+    debug_printf("  apc=%u\r\n",(unsigned)c->apc);
+    if (data->actual.confirmed) {
         debug_printf("  actual enabled=%u apc=%u\r\n",(unsigned)data->actual.enabled,(unsigned)data->actual.apc_active);
     } else { debug_printf("  actual status: not published\r\n"); }
-    if (data->measured.valid) {
+    if (data->measured.measurement_available) {
         debug_printf("  measured bias=%" PRId32 " uA power=%" PRId32 " uW\r\n",
                      data->measured.bias_uA,data->measured.optical_power_uW);
     } else { debug_printf("  Laser: not published\r\n"); }

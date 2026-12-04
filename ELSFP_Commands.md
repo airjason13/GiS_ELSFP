@@ -30,12 +30,17 @@
 | --- | --- |
 | `get elsfp status` | 查詢模組、全部 8 Lane 雷射、TEC 及故障資料 |
 | `get msm status` | 查詢 MSM 狀態、廣播序號及電源模式 |
+| `get msm reset` | 查詢目前軟體 Reset 請求 |
+| `get msm lowpower` | 查詢目前 Host LowPwrS 訊號 |
+| `get msm fault` | 查詢目前 Safety fault 訊號 |
+| `set msm reset <0或1>` | 設定／解除軟體 Reset 請求 |
+| `set msm lowpower <0或1>` | 1 要求低功耗；0 要求升功耗 |
+| `set msm fault <0或1>` | 設定／解除模擬 Fault 輸入，不清除 Safety 的故障鎖存 |
 | `get laser <lane> status` | 查詢指定 Lane 的要求設定、實際狀態與量測資料 |
 | `set laser <lane> enable <0或1>` | 設定停用／啟用要求 |
 | `set laser <lane> bias <uA>` | 設定偏壓電流要求，單位 µA |
 | `set laser <lane> power <uW>` | 設定光功率目標，單位 µW |
 | `set laser <lane> apc <0或1>` | 設定 APC 停用／啟用要求 |
-
 ## Mock 物理模擬與故障注入指令（需 `ENABLE_MOCK_SIM=ON`）
 
 | 指令 | 用途 |
@@ -44,4 +49,3 @@
 | `set mock temp <mdegC>` | 注入強制 TEC 溫度（例如 `55000` = 55.0 °C，`0` 清除恢復自動模擬） |
 | `set mock fault <1\|0\|module\|laser\|tec>` | 注入或清除模組／雷射／TEC 安全故障 |
 | `set mock reset` | 重置 Mock 模擬狀態至預設值（25.0 °C、無故障） |
-

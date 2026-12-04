@@ -62,16 +62,16 @@ void HostMgmtTask_Run(void *argument)
         if (AppTask_ReadSnapshot(&ctx)) {
             /* Independent event notifications from sub-tasks */
             if ((pending & HOST_EVT_FAULT) != 0U) {
-                debug_printf("[HOST] Safety sync: valid=%u fault=0x%08" PRIx32 "\r\n",
-                    (unsigned)ctx.snapshot.fault.valid, ctx.snapshot.fault.latched_bits);
+                debug_printf("[HOST] Safety sync: reported=%u fault=0x%08" PRIx32 "\r\n",
+                    (unsigned)ctx.snapshot.fault.reported, ctx.snapshot.fault.latched_bits);
             }
             if ((pending & HOST_EVT_STATUS) != 0U) {
-                debug_printf("[HOST] DDM sync: valid=%u alarm=0x%08" PRIx32
+                debug_printf("[HOST] DDM sync: evaluated=%u alarm=0x%08" PRIx32
                              " warning=0x%08" PRIx32 "\r\n",
-                    (unsigned)ctx.snapshot.alarm.valid, ctx.snapshot.alarm.alarm_bits,
+                    (unsigned)ctx.snapshot.alarm.evaluated, ctx.snapshot.alarm.alarm_bits,
                     ctx.snapshot.alarm.warning_bits);
             }
-            if ((pending & APP_EVT_MODULE) != 0U) {
+            if ((pending & APP_EVT_MSM_STATE) != 0U) {
                 debug_printf("[HOST] MSM sync: state=%" PRIu32 "\r\n",
                     ctx.snapshot.module.state);
             }
@@ -80,7 +80,7 @@ void HostMgmtTask_Run(void *argument)
 
             /* (A) Module Temperature from TEC Telemetry (0x0E-0x0F) */
             float temp_c = 25.0f;
-            if (ctx.snapshot.tec.valid) {
+            if (ctx.snapshot.tec.measurement_available) {
                 temp_c = (float)ctx.snapshot.tec.temperature_mdegC / 1000.0f;
             }
 
@@ -93,10 +93,10 @@ void HostMgmtTask_Run(void *argument)
             uint8_t laser_active_mask = 0U;
 
             for (uint8_t ch = 0; ch < LASER_LANE_COUNT; ch++) {
-                if (ctx.snapshot.laser[ch].actual.valid && ctx.snapshot.laser[ch].actual.enabled) {
+                if (ctx.snapshot.laser[ch].actual.confirmed && ctx.snapshot.laser[ch].actual.enabled) {
                     laser_active_mask |= (1U << ch);
                 }
-                if (ctx.snapshot.laser[ch].measured.valid) {
+                if (ctx.snapshot.laser[ch].measured.measurement_available) {
                     /* Optical power: SharedData is uW; CMIS 5.4 unit is 0.1 uW (multiply by 10) */
                     int32_t pwr = ctx.snapshot.laser[ch].measured.optical_power_uW * 10;
                     if (pwr < 0) pwr = 0;
@@ -118,9 +118,9 @@ void HostMgmtTask_Run(void *argument)
             cmis_regmap_set_laser_active_mask(laser_active_mask);
 
             /* Synchronize CMIS Module State in Lower Page Byte 3 */
-            if (ctx.snapshot.fault.valid && ctx.snapshot.fault.latched_bits != 0U) {
+            if (ctx.snapshot.fault.reported && ctx.snapshot.fault.latched_bits != 0U) {
                 cmis_regmap_set_module_state(CMIS_MODULE_STATE_FAULT);
-            } else if (ctx.snapshot.module.valid) {
+            } else if (ctx.snapshot.module.published) {
                 if (laser_active_mask != 0U) {
                     cmis_regmap_set_module_state(CMIS_MODULE_STATE_READY);
                 } else {
@@ -129,19 +129,18 @@ void HostMgmtTask_Run(void *argument)
             }
 
             /* Synchronize Fault Flags in Lower Page Byte 8 */
-            if (ctx.snapshot.fault.valid && ctx.snapshot.fault.latched_bits != 0U) {
+            if (ctx.snapshot.fault.reported && ctx.snapshot.fault.latched_bits != 0U) {
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_MODULE_FAULT, true);
             } else {
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_MODULE_FAULT, false);
             }
 
             /* Synchronize Temperature Alarm Flag in Lower Page Byte 8 (Bit 2) */
-            if (temp_c >= 50.0f || (ctx.snapshot.alarm.valid && ctx.snapshot.alarm.alarm_bits != 0U)) {
+            if (temp_c >= 50.0f || (ctx.snapshot.alarm.evaluated && ctx.snapshot.alarm.alarm_bits != 0U)) {
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_TEMP_ALARM, true);
             } else {
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_TEMP_ALARM, false);
             }
-
             pending = 0U;
         }
 

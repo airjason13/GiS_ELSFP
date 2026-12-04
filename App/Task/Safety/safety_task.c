@@ -23,7 +23,7 @@ void SafetyTask_Run(void *argument)
              * TODO: populate pending_faults from actual protection checks. */
         }
         if (pending_faults != 0U) {
-            if (SharedData_LatchFault(pending_faults, osKernelGetTickCount())) {
+            if (SharedData_LatchFault(pending_faults)) {
                 pending_faults=0U;
                 pending_targets |= APP_TASK_BIT(APP_TASK_HOST) | APP_TASK_BIT(APP_TASK_MSM);
             } else { ++ctx.status.failures; }
@@ -33,6 +33,6 @@ void SafetyTask_Run(void *argument)
             if (pending_targets != 0U) { ++ctx.status.failures; }
         }
         AppTask_PublishStatus(&ctx, APP_TASK_SAFETY);
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE, 10U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 10U);
     }
 }

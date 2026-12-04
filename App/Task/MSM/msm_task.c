@@ -1,104 +1,190 @@
 #include "msm_task.h"
 #include "global_def.h"
-#include "module_msm.h"
-#include "msm_port.h"
+#include "msm_core.h"
+#include "msm_ops.h"
+#include "msm_test.h"
 #include "app_msg.h"
 #include "app_freertos.h"
+#include <string.h>
+
+bool MsmTask_SetState(MsmState_t state, AppTaskId_t source, uint32_t id)
+{
+    if ((unsigned)state>=MSM_STATE_COUNT) { return false; }
+    const uint32_t value=(uint32_t)state;
+    HostCmdMsg_t request={.header={.request_id=id,.opcode=APP_CMD_MSM_SET_STATE,.source=source},
+                          .length=sizeof(value)};
+    memcpy(request.data,&value,sizeof(value));
+    return AppMsg_SendHost(&request);
+}
+
+bool MsmTask_SetSignal(AppOpcode_t opcode, uint32_t value, AppTaskId_t source, uint32_t id)
+{
+    const bool supported = opcode==APP_CMD_MSM_RESET ||
+                           opcode==APP_CMD_MSM_LOWPOWER ||
+                           opcode==APP_CMD_MSM_FAULT;
+    if (value>1U || !supported) { return false; }
+    HostCmdMsg_t request={.header={.request_id=id,.opcode=opcode,.source=source},
+                          .length=sizeof(value)};
+    memcpy(request.data,&value,sizeof(value));
+    return AppMsg_SendHost(&request);
+}
+
 
 /* Set to 0 to disable MSM diagnostics without changing state-machine logic. */
 #ifndef MSM_DEBUG_ENABLE
-#define MSM_DEBUG_ENABLE 0
+#define MSM_DEBUG_ENABLE 1
 #endif
 
+typedef struct {
+    MsmCore_t machine;
+    AppTaskRuntime_t runtime;
+    ControlResultMsg_t result;
+    uint32_t state_sequence;
+    uint32_t notify_pending;
+    bool publish_pending;
+    bool command_pending;
+    bool result_ready;
+    bool state_selected;
+} MsmTaskContext_t;
+
+/* ==================== Initialization ==================== */
+static void Msm_Init(MsmTaskContext_t *ctx)
+{
+    memset(ctx, 0, sizeof(*ctx));
+    ctx->publish_pending = true;
+    const MsmOps_t ops = {
+        .enter = MsmOps_Enter,
+        .exit = MsmOps_Exit
+    };
+    MsmCore_Init(&ctx->machine, &ops, NULL);
+	
+#if MSM_DEBUG_ENABLE
+    debug_printf("[MSM] start state=%s \r\n",
+                 MsmCore_StateName(ctx->machine.state));
+    debug_printf("[MSM] hardware hooks pending; waiting for real completion\r\n");
+
+#endif
+}
+
+/* ==================== Command Queue ==================== */
+static int32_t Msm_ExecuteCommand(MsmTaskContext_t *ctx, const MsmMsg_t *command)
+{
+    switch (command->header.opcode) {
+    case APP_CMD_MSM_PUBLISH:
+        return APP_RESULT_OK;
+    case APP_CMD_MSM_SET_STATE:
+        return MsmTest_SetState(&ctx->machine, command->value);
+    case APP_CMD_MSM_RESET:
+        MsmOps_SignalSoftwareReset(command->value != 0U);
+        return APP_RESULT_OK;
+    case APP_CMD_MSM_LOWPOWER:
+        MsmOps_SignalLowPowerRequest(command->value != 0U);
+        return APP_RESULT_OK;
+    case APP_CMD_MSM_FAULT:
+        MsmOps_SignalSafetyFault(command->value != 0U);
+        return APP_RESULT_OK;
+    default:
+        return APP_RESULT_UNSUPPORTED;
+    }
+}
+
+static void Msm_ProcessCommand(MsmTaskContext_t *ctx)
+{
+    ctx->state_selected = false;
+    if (ctx->command_pending || ctx->notify_pending != 0U) { return; }
+    MsmMsg_t command;
+    if (osMessageQueueGet(MsmMsgQueueHandle, &command, NULL, 0U) != osOK) { return; }
+
+    ctx->command_pending = true;
+    ctx->result = (ControlResultMsg_t){
+        .header = command.header,
+        .status = Msm_ExecuteCommand(ctx, &command)
+    };
+    ctx->result.header.source = APP_TASK_MSM;
+    ctx->state_selected = command.header.opcode == APP_CMD_MSM_SET_STATE &&
+                          ctx->result.status == APP_RESULT_OK;
+    if (ctx->result.status == APP_RESULT_OK) { ctx->publish_pending = true; }
+    else { ctx->result_ready = true; }
+}
+
+/* ==================== State Processing ==================== */
+static void Msm_UpdateState(MsmTaskContext_t *ctx)
+{
+    MsmSignals_t signals_in;
+    MsmOps_ReadSignals(&ctx->machine, &signals_in);
+    if (AppTask_ReadSnapshot(&ctx->runtime) && ctx->runtime.snapshot.fault.reported) {
+        signals_in.fault_active |= ctx->runtime.snapshot.fault.latched_bits != 0U;
+    }
+#if MSM_DEBUG_ENABLE
+    const MsmState_t previous_state = ctx->machine.state;
+#endif
+    /* A direct selection skips normal stepping for this iteration only. */
+    const bool changed = !ctx->state_selected && MsmCore_Step(&ctx->machine, &signals_in);
+    ctx->publish_pending |= changed;
+#if MSM_DEBUG_ENABLE
+    if (changed) {
+        debug_printf("[MSM] %s -> %s\r\n",
+                     MsmCore_StateName(previous_state),
+                     MsmCore_StateName(ctx->machine.state));
+    }
+#endif
+}
+
+/* ==================== State Publication ==================== */
+static void Msm_PublishState(MsmTaskContext_t *ctx)
+{
+    if (!ctx->publish_pending) { return; }
+    const ModuleStatus_t module = {
+        .state = (uint32_t)ctx->machine.state,
+        .power = MsmOps_GetPowerMode()==MSM_POWER_MODE_HIGH ?
+                 SHARED_POWER_HIGH : SHARED_POWER_LOW,
+        .published = true,
+        .broadcast_sequence = ctx->state_sequence + 1U
+    };
+    if (!SharedData_UpdateModule(&module)) {
+        ++ctx->runtime.status.failures;
+        return;
+    }
+    ctx->state_sequence = module.broadcast_sequence;
+    ctx->publish_pending = false;
+    if (ctx->command_pending && !ctx->result_ready) {
+        ctx->result.detail = (int32_t)ctx->state_sequence;
+        ctx->result_ready = true;
+    }
+    ctx->notify_pending |= APP_OTHER_TASKS(APP_TASK_MSM) & ~APP_TASK_BIT(APP_TASK_CMD);
+}
+
+static void Msm_NotifyTasks(MsmTaskContext_t *ctx)
+{
+    if (ctx->notify_pending == 0U) { return; }
+    ctx->notify_pending = AppEvents_NotifyTargets(ctx->notify_pending, APP_EVT_MSM_STATE);
+    if (ctx->notify_pending != 0U) { ++ctx->runtime.status.failures; }
+}
+
+/* ==================== Result Delivery ==================== */
+static void Msm_ReplyResult(MsmTaskContext_t *ctx)
+{
+    if (!ctx->command_pending || !ctx->result_ready || ctx->notify_pending != 0U) { return; }
+    if (AppMsg_SendResult(&ctx->result)) {
+        ctx->command_pending = false;
+        ctx->result_ready = false;
+    }
+}
+
+/* ==================== Task Entry ==================== */
 void MsmTask_Run(void *argument)
 {
     (void)argument;
-    ModuleMsm_t msm;
-    static AppTaskRuntime_t ctx;
-    bool publish_pending=true;
-    uint32_t broadcast_pending=0U;
-    uint32_t sequence=0U;
-    static ControlResultMsg_t reply;
-    bool request_active=false, reply_ready=false;
-    const MsmHooks_t hooks = {
-        .enter = MsmPort_Enter,
-        .exit = MsmPort_Exit
-    };
-    /* 10 ms polling scaffold; hardware protection is independent. */
-    const uint32_t period = osKernelGetTickFreq() / 100U +
-                           ((osKernelGetTickFreq() % 100U) != 0U);
-
-    ModuleMsm_Init(&msm, &hooks, NULL);
-#if MSM_DEBUG_ENABLE
-    uint32_t last_status_tick = osKernelGetTickCount();
-    const uint32_t status_interval = osKernelGetTickFreq() * 5U;
-    debug_printf("[MSM] start state=%s gen=%" PRIu32 " poll=%" PRIu32 " ticks\r\n",
-                 ModuleMsm_StateName(msm.state), msm.generation, period);
-    debug_printf("[MSM] hardware hooks pending; waiting for real completion\r\n");
-#endif
+    static MsmTaskContext_t ctx;
+    Msm_Init(&ctx);
     for (;;) {
-        if (!request_active && broadcast_pending==0U) {
-            MsmMsg_t command;
-            if (osMessageQueueGet(MsmMsgQueueHandle,&command,NULL,0U)==osOK) {
-                request_active=true;
-                reply=(ControlResultMsg_t){.header=command.header,
-                    .status=command.header.opcode==APP_CMD_MSM_PUBLISH ? APP_RESULT_OK : APP_RESULT_UNSUPPORTED};
-                reply.header.source=APP_TASK_MSM;
-                if (reply.status==APP_RESULT_OK) { publish_pending=true; }
-                else { reply_ready=true; }
-            }
-        }
-        MsmInputs_t inputs;
-        MsmPort_ReadInputs(&msm, &inputs);
-        const bool have_snapshot=AppTask_ReadSnapshot(&ctx);
-        if (have_snapshot && ctx.snapshot.fault.valid) {
-            inputs.fault |= ctx.snapshot.fault.latched_bits != 0U;
-        }
-#if MSM_DEBUG_ENABLE
-        const MsmState_t previous_state = msm.state;
-#endif
-        const bool changed = ModuleMsm_Step(&msm, &inputs);
-#if MSM_DEBUG_ENABLE
-        if (changed) {
-            debug_printf("[MSM] %s -> %s gen=%" PRIu32 "\r\n",
-                         ModuleMsm_StateName(previous_state),
-                         ModuleMsm_StateName(msm.state), msm.generation);
-        }
-        const uint32_t now = osKernelGetTickCount();
-        if ((uint32_t)(now - last_status_tick) >= status_interval) {
-            last_status_tick = now;
-            debug_printf("[MSM] state=%s gen=%" PRIu32 "\r\n",
-                         ModuleMsm_StateName(msm.state), msm.generation);
-        }
-#endif
-        publish_pending |= changed;
-        if (publish_pending) {
-            const ModuleStatus_t module = {
-                .state=(uint32_t)msm.state, .power=SHARED_POWER_UNKNOWN,
-                .sample_tick=osKernelGetTickCount(), .valid=true,
-                .broadcast_sequence=sequence+1U
-            };
-            if (SharedData_UpdateModule(&module)) {
-                sequence=module.broadcast_sequence;
-                publish_pending=false;
-                if (request_active && !reply_ready) {
-                    reply.detail=(int32_t)sequence;
-                    reply_ready=true;
-                }
-                broadcast_pending |= APP_OTHER_TASKS(APP_TASK_MSM);
-            } else { ++ctx.status.failures; }
-        }
-        if (broadcast_pending != 0U) {
-            broadcast_pending=AppEvents_NotifyTargets(broadcast_pending, APP_EVT_MODULE);
-            if (broadcast_pending != 0U) { ++ctx.status.failures; }
-        }
-        if (request_active && reply_ready && broadcast_pending==0U && AppMsg_SendResult(&reply)) {
-            request_active=false;
-            reply_ready=false;
-        }
-        AppTask_PublishStatus(&ctx, APP_TASK_MSM);
-        /* Event bits wake reevaluation; hardware state inputs remain TODO.
-         * Retain timed wakeups for pending operations and diagnostics. */
-        AppTask_WaitEvents(&ctx, MSM_EVT_ALL, 10U);
+        Msm_ProcessCommand(&ctx);
+        Msm_UpdateState(&ctx);
+        Msm_PublishState(&ctx);
+        Msm_NotifyTasks(&ctx);
+        Msm_ReplyResult(&ctx);
+
+        AppTask_PublishStatus(&ctx.runtime, APP_TASK_MSM);
+        AppTask_WaitEvents(&ctx.runtime, MSM_EVT_ALL, 10U);
     }
 }

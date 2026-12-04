@@ -7,13 +7,41 @@
 static PlatformMutex_t shared_mutex;
 static SharedSnapshot_t shared;
 
+/* Applied once before tasks start. Unlisted members use C's zero defaults. */
+static const SharedSnapshot_t shared_defaults = {
+    .module = {
+        .state = 0U,
+        .broadcast_sequence = 0U,
+        .power = SHARED_POWER_UNKNOWN,
+        .published = false
+    },
+    .tec = {
+        .temperature_mdegC = 0,
+        .current_mA = 0,
+        .measurement_available = false
+    },
+    .alarm = {
+        .alarm_bits = 0U,
+        .warning_bits = 0U,
+        .evaluated = false
+    },
+    .fault = {
+        .latched_bits = 0U,
+        .reported = false
+    },
+    .revision = 0U
+};
+
 bool SharedData_Init(void)
 {
-    /* Startup only. Repeated init preserves existing data. */
-    if (shared_mutex == NULL) {
-        shared_mutex = PlatformMutex_Create("SharedData");
-    }
-    return shared_mutex != NULL;
+    /* Startup only. Repeated init preserves current runtime data. */
+    if (shared_mutex != NULL) { return true; }
+
+    shared_mutex = PlatformMutex_Create("SharedData");
+    if (shared_mutex == NULL) { return false; }
+
+    shared = shared_defaults;
+    return true;
 }
 
 bool SharedData_UpdateModule(const ModuleStatus_t *value)
@@ -84,26 +112,25 @@ bool SharedData_GetSnapshot(SharedSnapshot_t *snapshot)
     return PlatformMutex_Unlock(shared_mutex);
 }
 
-static bool UpdateFault(uint32_t bits, uint32_t sample_tick, bool clear)
+static bool UpdateFault(uint32_t bits, bool clear)
 {
     if (!PlatformMutex_Lock(shared_mutex, SHARED_LOCK_TIMEOUT_MS)) {
         return false;
     }
     if (clear) { shared.fault.latched_bits &= ~bits; }
     else { shared.fault.latched_bits |= bits; }
-    shared.fault.sample_tick = sample_tick;
-    shared.fault.valid = true;
+    shared.fault.reported = true;
     ++shared.revision;
     return PlatformMutex_Unlock(shared_mutex);
 }
 
-bool SharedData_LatchFault(uint32_t bits, uint32_t sample_tick)
+bool SharedData_LatchFault(uint32_t bits)
 {
-    return UpdateFault(bits, sample_tick, false);
+    return UpdateFault(bits, false);
 }
-bool SharedData_ClearFault(uint32_t bits, uint32_t sample_tick)
+bool SharedData_ClearFault(uint32_t bits)
 {
-    return UpdateFault(bits, sample_tick, true);
+    return UpdateFault(bits, true);
 }
 
 bool SharedData_UpdateTask(AppTaskId_t owner, const TaskSharedStatus_t *value)
@@ -120,7 +147,7 @@ bool SharedData_UpdateCommandResult(AppTaskId_t owner, const ControlResultMsg_t 
     if ((unsigned)owner >= APP_TASK_COUNT || result == NULL ||
         !PlatformMutex_Lock(shared_mutex, SHARED_LOCK_TIMEOUT_MS)) { return false; }
     shared.result[owner].message = *result;
-    shared.result[owner].valid = true;
+    shared.result[owner].available = true;
     ++shared.revision;
     return PlatformMutex_Unlock(shared_mutex);
 }
@@ -149,13 +176,11 @@ bool SharedData_SetLaserActualEnable(uint8_t lane_mask, bool enable)
 {
     if (lane_mask == 0U) { return false; }
     if (!PlatformMutex_Lock(shared_mutex, SHARED_LOCK_TIMEOUT_MS)) { return false; }
-    uint32_t now = osKernelGetTickCount();
     for (unsigned lane = 0; lane < LASER_LANE_COUNT; ++lane) {
         if ((lane_mask & (1U << lane)) == 0U) { continue; }
         shared.laser[lane].actual.enabled = enable;
         shared.laser[lane].actual.apc_active = enable;
-        shared.laser[lane].actual.sample_tick = now;
-        shared.laser[lane].actual.valid = true;
+        shared.laser[lane].actual.confirmed = true;
     }
     ++shared.revision;
     return PlatformMutex_Unlock(shared_mutex);
@@ -169,7 +194,6 @@ bool SharedData_SetLaserRequestedBias(uint8_t lane_mask, int32_t bias_uA)
     for (unsigned lane=0; lane<LASER_LANE_COUNT; ++lane) {
         if ((lane_mask & (1U<<lane))==0U) { continue; }
         shared.laser[lane].requested.bias_uA=bias_uA;
-        shared.laser[lane].requested.bias_valid=true;
     }
     ++shared.revision;
     return PlatformMutex_Unlock(shared_mutex);
@@ -183,7 +207,6 @@ bool SharedData_SetLaserRequestedPower(uint8_t lane_mask, int32_t power_uW)
     for (unsigned lane=0; lane<LASER_LANE_COUNT; ++lane) {
         if ((lane_mask & (1U<<lane))==0U) { continue; }
         shared.laser[lane].requested.power_uW=power_uW;
-        shared.laser[lane].requested.power_valid=true;
     }
     ++shared.revision;
     return PlatformMutex_Unlock(shared_mutex);
@@ -197,7 +220,6 @@ bool SharedData_SetLaserRequestedApc(uint8_t lane_mask, bool enable)
     for (unsigned lane=0; lane<LASER_LANE_COUNT; ++lane) {
         if ((lane_mask & (1U<<lane))==0U) { continue; }
         shared.laser[lane].requested.apc=enable;
-        shared.laser[lane].requested.apc_valid=true;
     }
     ++shared.revision;
     return PlatformMutex_Unlock(shared_mutex);

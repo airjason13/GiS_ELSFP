@@ -8,11 +8,16 @@
 
 /* Internal normalized commands, not CMIS wire opcodes. */
 typedef enum {
-    APP_CMD_MSM_PUBLISH  = 0x7002,
-    APP_CMD_LASER_ENABLE = 0x7010,
-    APP_CMD_LASER_BIAS   = 0x7011,
-    APP_CMD_LASER_POWER  = 0x7012,
-    APP_CMD_LASER_APC    = 0x7013
+    APP_CMD_MSM_PUBLISH   = 0x7002,
+    APP_CMD_MSM_RESET     = 0x7003,
+    APP_CMD_MSM_LOWPOWER  = 0x7004,
+    APP_CMD_MSM_FAULT     = 0x7005,
+    APP_CMD_MSM_SET_STATE = 0x7007,
+    
+    APP_CMD_LASER_ENABLE  = 0x7010,
+    APP_CMD_LASER_BIAS    = 0x7011,
+    APP_CMD_LASER_POWER   = 0x7012,
+    APP_CMD_LASER_APC     = 0x7013
 } AppOpcode_t;
 /* STORED means configuration saved only, not hardware completion. */
 enum { APP_RESULT_STORED      =  1,

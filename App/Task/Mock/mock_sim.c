@@ -62,13 +62,12 @@ int32_t MockSim_GetForcedTemp(void)
 void MockSim_SetFaultMask(uint32_t fault_mask)
 {
     s_mock_fault_mask = fault_mask;
-    uint32_t now = osKernelGetTickCount();
     if (fault_mask != MOCK_FAULT_NONE) {
         /* Latch safety fault in SharedData */
-        SharedData_LatchFault(fault_mask, now);
+        SharedData_LatchFault(fault_mask);
     } else {
         /* Clear all faults */
-        SharedData_ClearFault(0xFFFFFFFFU, now);
+        SharedData_ClearFault(0xFFFFFFFFU);
     }
 }
 
@@ -119,7 +118,7 @@ void MockSim_Reset(void)
 {
     s_forced_temp_mdegC = 0;
     s_mock_fault_mask = MOCK_FAULT_NONE;
-    SharedData_ClearFault(0xFFFFFFFFU, osKernelGetTickCount());
+    SharedData_ClearFault(0xFFFFFFFFU);
 }
 
 /******************************************************************************

@@ -80,12 +80,12 @@ static void MockLaser_UpdatePhysics(const SharedSnapshot_t *snapshot,
     bool fault_active = (MockSim_GetFaultMask() & MOCK_FAULT_LASER) != 0U;
 
     for (uint8_t ch = 0; ch < LASER_LANE_COUNT; ++ch) {
-        bool en = snapshot->laser[ch].actual.valid && snapshot->laser[ch].actual.enabled && !fault_active;
+        bool en = snapshot->laser[ch].actual.confirmed && snapshot->laser[ch].actual.enabled && !fault_active;
 
         /* Target bias current: default 65mA + channel offset or user-configured */
         int32_t target_bias = 0;
         if (en) {
-            if (snapshot->laser[ch].requested.bias_valid && snapshot->laser[ch].requested.bias_uA > 0) {
+            if (snapshot->laser[ch].requested.bias_uA > 0) {
                 target_bias = snapshot->laser[ch].requested.bias_uA;
             } else {
                 target_bias = 65000 + (int32_t)(ch * 500);
@@ -131,8 +131,7 @@ static void MockLaser_UpdatePhysics(const SharedSnapshot_t *snapshot,
 
         samples[ch].bias_uA = final_bias;
         samples[ch].optical_power_uW = final_pwr;
-        samples[ch].sample_tick = now;
-        samples[ch].valid = true;
+        samples[ch].measurement_available = true;
     }
 
     *active_count = active;
@@ -197,7 +196,7 @@ void LaserTask_Run(void *argument)
         AppTask_PublishStatus(&ctx, APP_TASK_LASER);
 
         /* 20ms physics update period */
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE | APP_EVT_COMMAND, 20U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE | APP_EVT_COMMAND, 20U);
     }
 }
 

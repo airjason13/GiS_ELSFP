@@ -64,8 +64,7 @@ static void MockThermal_UpdatePhysics(TecTelemetry_t *sample)
 
     sample->temperature_mdegC = s_current_temp_mdegC + temp_jitter;
     sample->current_mA = s_tec_current_mA + curr_jitter;
-    sample->sample_tick = now;
-    sample->valid = true;
+    sample->measurement_available = true;
 }
 
 /******************************************************************************
@@ -93,6 +92,6 @@ void ThermalTask_Run(void *argument)
         AppTask_PublishStatus(&ctx, APP_TASK_TEC);
 
         /* 50ms periodic sampling */
-        AppTask_WaitEvents(&ctx, APP_EVT_MODULE, 50U);
+        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 50U);
     }
 }

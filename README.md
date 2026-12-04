@@ -40,4 +40,3 @@ cmake --build build -j4
 cmake -B build_prod -DENABLE_MOCK_SIM=OFF
 cmake --build build_prod -j4
 ```
-
