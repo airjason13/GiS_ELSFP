@@ -49,7 +49,6 @@ typedef struct {
 typedef struct {
     uint32_t alarm_bits;
     uint32_t warning_bits;
-    bool evaluated; /* SupervisionDDM completed an alarm evaluation. */
 } AlarmStatus_t;
 
 /* ========== Safety Shared Memory ========== */
@@ -97,7 +96,8 @@ typedef struct {
  * false on NULL/uninitialized/lock failure. Never use failed read output.
  * No internal pointers escape. Writers must obey ownership by convention:
  * Module: MSM; Laser: LaserAPC; TEC: ThermalTEC; Alarm: Supervision;
- * Fault: Safety only. These APIs do not provide access-control enforcement. */
+ * Fault: Safety only. Write APIs verify the current RTOS task and reject
+ * calls from a non-owner. */
 bool SharedData_Init(void);
 bool SharedData_GetLaserLane(uint8_t lane, LaserLaneData_t *value);
 bool SharedData_UpdateLaserActual(uint8_t lane, const LaserStatus_t *value);

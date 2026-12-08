@@ -22,6 +22,7 @@ typedef enum {
     /* 0x000F (bits 0..3): System broadcast & safety fault */
     APP_EVT_BIT_MSM_STATE = 0,
     HOST_EVT_BIT_FAULT,
+    SAFETY_EVT_BIT_ALARM,
     APP_EVT_BIT_SYS_END,
 
     /* 0x00F0 (bits 4..7): Queue wakeup doorbells (paired with app_msg.c) */
@@ -60,6 +61,8 @@ APP_EVT_STATIC_ASSERT(APP_EVT_BIT_TELEM_END <= 31U, "CMSIS-RTOS2 bit 31 is reser
 #define APP_EVT_MSM_STATE    APP_EVT_FLAG(APP_EVT_BIT_MSM_STATE)
 #define HOST_EVT_FAULT       APP_EVT_FLAG(HOST_EVT_BIT_FAULT)
 #define APP_EVT_FAULT        HOST_EVT_FAULT /* Semantic alias for cross-task safety fault */
+#define MSM_EVT_FAULT        APP_EVT_FAULT
+#define SAFETY_EVT_ALARM     APP_EVT_FLAG(SAFETY_EVT_BIT_ALARM)
 
 /* Zone 1 (0x00F0): Queue wakeup doorbells */
 #define HOST_EVT_CMD         APP_EVT_FLAG(HOST_EVT_BIT_CMD)
@@ -76,7 +79,7 @@ APP_EVT_STATIC_ASSERT(APP_EVT_BIT_TELEM_END <= 31U, "CMSIS-RTOS2 bit 31 is reser
 
 /* Composite event masks */
 #define HOST_EVT_ALL (HOST_EVT_CMD | HOST_EVT_RESULT | HOST_EVT_STATUS | HOST_EVT_FAULT | APP_EVT_MSM_STATE | HOST_EVT_BUS_WRITE | HOST_EVT_MODE_SWITCH)
-#define MSM_EVT_ALL  (APP_EVT_MSM_STATE | MSM_EVT_INPUT | HOST_EVT_FAULT)
+#define MSM_EVT_ALL  (APP_EVT_MSM_STATE | MSM_EVT_INPUT | MSM_EVT_FAULT)
 
 #define APP_TASK_BIT(id)     (1UL << (id))
 #define APP_OTHER_TASKS(id)  (((1UL << APP_TASK_COUNT) - 1UL) & ~APP_TASK_BIT(id))
@@ -89,6 +92,8 @@ APP_EVT_STATIC_ASSERT(APP_EVT_BIT_TELEM_END <= 31U, "CMSIS-RTOS2 bit 31 is reser
 * memo: ISR-safe when scheduler has started (osKernelRunning / osKernelLocked)
 **********************************************************************************/
 bool AppEvents_Notify(AppTaskId_t target, uint32_t flags);
+/* True only when called by the specified application task. */
+bool AppEvents_IsCurrentTask(AppTaskId_t task);
 
 /******************************************************************************
 * Function : AppEvents_NotifyTargets

@@ -66,9 +66,9 @@ void HostMgmtTask_Run(void *argument)
                     (unsigned)ctx.snapshot.fault.reported, ctx.snapshot.fault.latched_bits);
             }
             if ((pending & HOST_EVT_STATUS) != 0U) {
-                debug_printf("[HOST] DDM sync: evaluated=%u alarm=0x%08" PRIx32
+                debug_printf("[HOST] DDM sync: alarm=0x%08" PRIx32
                              " warning=0x%08" PRIx32 "\r\n",
-                    (unsigned)ctx.snapshot.alarm.evaluated, ctx.snapshot.alarm.alarm_bits,
+                    ctx.snapshot.alarm.alarm_bits,
                     ctx.snapshot.alarm.warning_bits);
             }
             if ((pending & APP_EVT_MSM_STATE) != 0U) {
@@ -136,7 +136,7 @@ void HostMgmtTask_Run(void *argument)
             }
 
             /* Synchronize Temperature Alarm Flag in Lower Page Byte 8 (Bit 2) */
-            if (temp_c >= 50.0f || (ctx.snapshot.alarm.evaluated && ctx.snapshot.alarm.alarm_bits != 0U)) {
+            if (temp_c >= 50.0f || ctx.snapshot.alarm.alarm_bits != 0U) {
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_TEMP_ALARM, true);
             } else {
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_TEMP_ALARM, false);
