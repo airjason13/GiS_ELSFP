@@ -13,20 +13,41 @@ static bool Supervision_MagnitudeAbove(int32_t value, int32_t limit)
     return value > limit || value < -limit;
 }
 
-static void Supervision_EvaluateTec(const TecTelemetry_t *tec, AlarmStatus_t *alarm)
+static bool Supervision_ThermalAvailable(const ThermalTelemetry_t *thermal, uint8_t flag)
 {
-    if (!tec->measurement_available) { return; }
+    return (thermal->available_mask & flag) != 0U;
+}
 
-    if (tec->temperature_mdegC >= DDM_TEC_TEMP_ALARM_MDEGC) {
-        alarm->alarm_bits |= DDM_BIT_TEC_TEMP;
-    } else if (tec->temperature_mdegC >= DDM_TEC_TEMP_WARNING_MDEGC) {
-        alarm->warning_bits |= DDM_BIT_TEC_TEMP;
+static void Supervision_EvaluateThermal(const ThermalTelemetry_t *thermal, AlarmStatus_t *alarm)
+{
+    for (uint8_t index = 0U; index < THERMAL_TEC_COUNT; ++index) {
+        if (Supervision_ThermalAvailable(
+                thermal, THERMAL_AVAILABLE_TEC_TEMPERATURE(index))) {
+            const int32_t temperature = thermal->tec_temperature_mdegC[index];
+            if (temperature >= DDM_TEC_TEMP_ALARM_MDEGC) {
+                alarm->alarm_bits |= DDM_BIT_TEC_TEMP(index);
+            } else if (temperature >= DDM_TEC_TEMP_WARNING_MDEGC) {
+                alarm->warning_bits |= DDM_BIT_TEC_TEMP(index);
+            }
+        }
+
+        if (Supervision_ThermalAvailable(thermal, THERMAL_AVAILABLE_TEC_CURRENT(index))) {
+            const int32_t current = thermal->tec_current_mA[index];
+            if (Supervision_MagnitudeAbove(current, DDM_TEC_CURRENT_ALARM_MA)) {
+                alarm->alarm_bits |= DDM_BIT_TEC_CURRENT(index);
+            } else if (Supervision_MagnitudeAbove(current, DDM_TEC_CURRENT_WARNING_MA)) {
+                alarm->warning_bits |= DDM_BIT_TEC_CURRENT(index);
+            }
+        }
     }
 
-    if (Supervision_MagnitudeAbove(tec->current_mA, DDM_TEC_CURRENT_ALARM_MA)) {
-        alarm->alarm_bits |= DDM_BIT_TEC_CURRENT;
-    } else if (Supervision_MagnitudeAbove(tec->current_mA, DDM_TEC_CURRENT_WARNING_MA)) {
-        alarm->warning_bits |= DDM_BIT_TEC_CURRENT;
+    if (Supervision_ThermalAvailable(thermal, THERMAL_AVAILABLE_MODULE_TEMPERATURE)) {
+        const int32_t temperature = thermal->module_temperature_mdegC;
+        if (temperature >= DDM_MODULE_TEMP_ALARM_MDEGC) {
+            alarm->alarm_bits |= DDM_BIT_MODULE_TEMP;
+        } else if (temperature >= DDM_MODULE_TEMP_WARNING_MDEGC) {
+            alarm->warning_bits |= DDM_BIT_MODULE_TEMP;
+        }
     }
 }
 
@@ -51,7 +72,7 @@ static void Supervision_EvaluateLaserLane(const LaserLaneData_t *laser, uint8_t 
 static void Supervision_EvaluateAlarm(const SharedSnapshot_t *snapshot, AlarmStatus_t *alarm)
 {
     *alarm = (AlarmStatus_t){0};
-    Supervision_EvaluateTec(&snapshot->tec, alarm);
+    Supervision_EvaluateThermal(&snapshot->thermal, alarm);
     for (uint8_t lane = 0U; lane < LASER_LANE_COUNT; ++lane) {
         Supervision_EvaluateLaserLane(&snapshot->laser[lane], lane, alarm);
     }

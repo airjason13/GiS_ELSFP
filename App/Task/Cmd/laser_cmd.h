@@ -10,5 +10,4 @@ void Cmd_SetLaserEnable(unsigned argc, char *const argv[]);
 void Cmd_SetLaserBias(unsigned argc, char *const argv[]);
 void Cmd_SetLaserPower(unsigned argc, char *const argv[]);
 void Cmd_SetLaserApc(unsigned argc, char *const argv[]);
-
 #endif

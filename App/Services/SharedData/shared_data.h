@@ -38,12 +38,19 @@ typedef struct {
     LaserTelemetry_t measured; /* Measured current and power. */
 } LaserLaneData_t;
 
-/* ========== TEC Shared Memory ========== */
+/* ========== Thermal Shared Memory ========== */
+/* Two independent TEC controllers regulate the two laser/TEC sensors.
+ * A separate sensor reports the module temperature. */
+#define THERMAL_AVAILABLE_TEC_TEMPERATURE(index) (1U << (index))
+#define THERMAL_AVAILABLE_TEC_CURRENT(index)     (1U << (THERMAL_TEC_COUNT + (index)))
+#define THERMAL_AVAILABLE_MODULE_TEMPERATURE (1U << (2U * THERMAL_TEC_COUNT))
+
 typedef struct {
-    int32_t temperature_mdegC;
-    int32_t current_mA;
-    bool measurement_available; /* ThermalTEC Task measured telemetry. */
-} TecTelemetry_t;
+    int32_t tec_temperature_mdegC[THERMAL_TEC_COUNT];
+    int32_t tec_current_mA[THERMAL_TEC_COUNT];
+    int32_t module_temperature_mdegC;
+    uint8_t available_mask; /* A bit is set only after its measurement is published. */
+} ThermalTelemetry_t;
 
 /* ========== DDM Shared Memory ========== */
 typedef struct {
@@ -83,8 +90,8 @@ typedef struct {
     ModuleStatus_t module;
     /* LaserAPC publishes request, confirmed state, and measurements per lane. */
     LaserLaneData_t laser[LASER_LANE_COUNT];
-    /* ThermalTEC, SupervisionDDM, and Safety each publish their own section. */
-    TecTelemetry_t tec;
+    /* ThermalTEC publishes dual-TEC and module temperature telemetry. */
+    ThermalTelemetry_t thermal;
     AlarmStatus_t alarm;
     FaultStatus_t fault;
     uint32_t revision;
@@ -114,7 +121,7 @@ bool SharedData_SetLaserActualEnable(uint8_t lane_mask, bool enable);
 bool SharedData_SetLaserRequestedBias(uint8_t lane_mask, int32_t bias_uA);
 bool SharedData_SetLaserRequestedPower(uint8_t lane_mask, int32_t power_uW);
 bool SharedData_SetLaserRequestedApc(uint8_t lane_mask, bool enable);
-bool SharedData_UpdateTec(const TecTelemetry_t *value);
+bool SharedData_UpdateThermal(const ThermalTelemetry_t *value);
 bool SharedData_UpdateAlarm(const AlarmStatus_t *value);
 bool SharedData_GetSnapshot(SharedSnapshot_t *snapshot);
 /* Safety must first make hardware safe; publication is not the interlock.

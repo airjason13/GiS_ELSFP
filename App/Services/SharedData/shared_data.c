@@ -24,10 +24,11 @@ static const SharedSnapshot_t shared_defaults = {
         .power = SHARED_POWER_UNKNOWN,
         .published = false
     },
-    .tec = {
-        .temperature_mdegC = 0,
-        .current_mA = 0,
-        .measurement_available = false
+    .thermal = {
+        .tec_temperature_mdegC = {0},
+        .tec_current_mA = {0},
+        .module_temperature_mdegC = 0,
+        .available_mask = 0U
     },
     .alarm = {
         .alarm_bits = 0U,
@@ -205,16 +206,16 @@ bool SharedData_UpdateAllLaserMeasured(const LaserTelemetry_t samples[LASER_LANE
     return PlatformMutex_Unlock(shared_mutex);
 }
 
-/* ==================== TEC Data ==================== */
+/* ==================== Thermal Data ==================== */
 
-bool SharedData_UpdateTec(const TecTelemetry_t *value)
+bool SharedData_UpdateThermal(const ThermalTelemetry_t *value)
 {
     if (!SharedData_RequireOwner(APP_TASK_TEC) || value == NULL ||
         !PlatformMutex_Lock(shared_mutex, SHARED_LOCK_TIMEOUT_MS)) {
         return false;
     }
 
-    shared.tec = *value;
+    shared.thermal = *value;
     ++shared.revision;
     return PlatformMutex_Unlock(shared_mutex);
 }

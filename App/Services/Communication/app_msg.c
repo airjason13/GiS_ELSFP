@@ -17,6 +17,8 @@ bool AppMsg_SendHost(const HostCmdMsg_t *c)
 }
 bool AppMsg_SendLaser(const LaserMsg_t *c)
 { return Send(LaserRequestQueueHandle,c,sizeof(*c),APP_TASK_LASER,APP_EVT_COMMAND); }
+bool AppMsg_SendTec(const TecMsg_t *c)
+{ return Send(TecMsgQueueHandle,c,sizeof(*c),APP_TASK_TEC,APP_EVT_COMMAND); }
 bool AppMsg_SendMsm(const MsmMsg_t *c)
 { return Send(MsmMsgQueueHandle,c,sizeof(*c),APP_TASK_MSM,MSM_EVT_INPUT); }
 

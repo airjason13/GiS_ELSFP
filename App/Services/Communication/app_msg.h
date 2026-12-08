@@ -7,6 +7,7 @@
  * IDs must not be reused while old results may exist. One in-flight per source. */
 bool AppMsg_SendHost(const HostCmdMsg_t *command);
 bool AppMsg_SendLaser(const LaserMsg_t *command);
+bool AppMsg_SendTec(const TecMsg_t *command);
 bool AppMsg_SendMsm(const MsmMsg_t *command);
 bool AppMsg_SendResult(const ControlResultMsg_t *result);
 #endif

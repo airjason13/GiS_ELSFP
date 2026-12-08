@@ -82,8 +82,11 @@ bool MsmCore_Step(MsmCore_t *msm, const MsmSignals_t *signals_in)
         else if (signals_in->completion.power_down) { next = MSM_MODULE_LOW_PWR; }
         break;
     case MSM_MODULE_FAULT:
-        /* Fault stays latched even if the input fault clears. */
-        if (signals_in->request.reset) { next = MSM_RESETTING; }
+        /* Safety owns the latch. Once it clears after verified recovery,
+         * restart the normal initialization sequence. */
+        if (signals_in->request.reset || !signals_in->fault_active) {
+            next = MSM_RESETTING;
+        }
         break;
     default:
         next = MSM_MODULE_FAULT;

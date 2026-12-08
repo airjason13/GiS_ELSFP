@@ -49,6 +49,24 @@ static bool SendLaserPower(const HostCmdMsg_t *command, int32_t *error)
 static bool SendLaserApc(const HostCmdMsg_t *command, int32_t *error)
 { return SendLaserSetting(command,1,error); }
 
+static bool SendThermalSetting(const HostCmdMsg_t *command, int32_t *error)
+{
+    TecMsg_t message = {.header = command->header, .tec_index = command->target_index};
+    if (command->length != sizeof(message.target)) {
+        *error = APP_RESULT_INVALID;
+        return false;
+    }
+    if ((command->header.opcode == APP_CMD_TEC_TEMPERATURE ||
+         command->header.opcode == APP_CMD_TEC_CURRENT) &&
+        message.tec_index >= THERMAL_TEC_COUNT) {
+        *error = APP_RESULT_INVALID;
+        return false;
+    }
+    memcpy(&message.target, command->data, sizeof(message.target));
+    *error = APP_RESULT_BUSY;
+    return AppMsg_SendTec(&message);
+}
+
 static bool SendMsmPublish(const HostCmdMsg_t *command, int32_t *error)
 {
     if (command->length!=0U) { *error=APP_RESULT_INVALID; return false; }
@@ -83,6 +101,10 @@ static const CommandRoute_t routes[] = {
     { APP_CMD_LASER_BIAS,   APP_TASK_LASER, SendLaserBias },
     { APP_CMD_LASER_POWER,  APP_TASK_LASER, SendLaserPower },
     { APP_CMD_LASER_APC,    APP_TASK_LASER, SendLaserApc },
+    /* ==================== Thermal ==================== */
+    { APP_CMD_TEC_TEMPERATURE,    APP_TASK_TEC, SendThermalSetting },
+    { APP_CMD_TEC_CURRENT,        APP_TASK_TEC, SendThermalSetting },
+    { APP_CMD_MODULE_TEMPERATURE, APP_TASK_TEC, SendThermalSetting },
     /* ===================== MSM ===================== */
     { APP_CMD_MSM_PUBLISH,   APP_TASK_MSM,   SendMsmPublish },
     { APP_CMD_MSM_RESET,     APP_TASK_MSM,   SendMsmInput },
