@@ -122,6 +122,7 @@ static const CmdEntry_t commands[] = {
     { "get", "i2c", "scan", 0U, Cmd_GetI2cScan, "", "Scan 7-bit I2C addresses (0x08..0x77) on I2C2" },
     { "get", "i2c", "read", 3U, Cmd_GetI2cRead, "<addr> <reg> <len>", "Read 1..32 bytes from I2C2 slave register" },
     { "set", "i2c", "write", 3U, Cmd_SetI2cWrite, "<addr> <reg> <val>", "Write 1 byte to I2C2 slave register" },
+    { "set", "i2c", "write4", 3U, Cmd_SetI2cWrite4, "<addr> <reg> <u32>", "Burst-write 4 bytes via GPDMA1 TX (big-endian)" },
     { "set", "i2c", "speed", 1U, Cmd_SetI2cSpeed, "<100|400|1000>", "Set I2C2 Master SCL speed in kHz" },
     { "set", "i2c", "recover", 0U, Cmd_SetI2cRecover, "", "Execute 9-clock GPIO Bus Recovery on PB10/PB12" },
 

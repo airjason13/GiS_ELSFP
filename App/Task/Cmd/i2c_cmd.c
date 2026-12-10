@@ -205,6 +205,48 @@ void Cmd_SetI2cWrite(unsigned argc, char *const argv[])
 }
 
 /******************************************************************************
+* Function : Cmd_SetI2cWrite4
+* Arthur: Venom
+* Purpose: CLI handler to burst-write 4 bytes (big-endian u32) via GPDMA1 Ch1 TX
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: Usage: set i2c write4 <addr7> <reg> <u32_hex> (e.g. 0x20000500 -> 20 00 05 00)
+**********************************************************************************/
+void Cmd_SetI2cWrite4(unsigned argc, char *const argv[])
+{
+    uint32_t addr = 0U;
+    uint32_t reg  = 0U;
+    uint32_t word = 0U;
+
+    if ((argc < 3U) ||
+        !i2c_cmd_parse_u32(argv[0], 0x08U, 0x77U, &addr) ||
+        !i2c_cmd_parse_u32(argv[1], 0x00U, 0xFFFFU, &reg) ||
+        !i2c_cmd_parse_u32(argv[2], 0x00U, 0xFFFFFFFFUL, &word)) {
+        debug_printf("[I2C2] Usage: set i2c write4 <addr7:0x08..0x77> <reg:0x00..0xFFFF> <u32:0x00000000..0xFFFFFFFF>\r\n");
+        return;
+    }
+
+    uint8_t buf[4];
+    buf[0] = (uint8_t)((word >> 24U) & 0xFFU);
+    buf[1] = (uint8_t)((word >> 16U) & 0xFFU);
+    buf[2] = (uint8_t)((word >> 8U)  & 0xFFU);
+    buf[3] = (uint8_t)(word & 0xFFU);
+
+    I2cRegAddrSize_t addr_sz = (reg > 0xFFU) ? I2C_REG_ADDR_16BIT : I2C_REG_ADDR_8BIT;
+    /* 4-byte transfer (>= PLATFORM_I2C_DMA_MIN_BYTES) exercises GPDMA1 Channel 1 TX */
+    I2cStatus_t st = i2c_mem_write((uint8_t)addr, (uint16_t)reg, addr_sz,
+                                   buf, sizeof(buf), I2C_CLI_TIMEOUT_MS);
+    if (st != I2C_STATUS_OK) {
+        debug_printf("[I2C2] WRITE4 0x%02X reg=0x%02lX (4B) FAILED (%s)\r\n",
+                     (unsigned)addr, (unsigned long)reg, i2c_status_to_str(st));
+        return;
+    }
+
+    debug_printf("[I2C2] WRITE4 0x%02X reg=0x%02lX (4B): %02X %02X %02X %02X OK\r\n",
+                 (unsigned)addr, (unsigned long)reg,
+                 (unsigned)buf[0], (unsigned)buf[1], (unsigned)buf[2], (unsigned)buf[3]);
+}
+
+/******************************************************************************
 * Function : Cmd_SetI2cSpeed
 * Arthur: Venom
 * Purpose: CLI handler to switch I2C2 Master SCL frequency (100, 400, or 1000 kHz)

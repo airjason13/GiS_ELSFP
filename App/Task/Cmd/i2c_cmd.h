@@ -42,6 +42,15 @@ void Cmd_GetI2cRead(unsigned argc, char *const argv[]);
 void Cmd_SetI2cWrite(unsigned argc, char *const argv[]);
 
 /******************************************************************************
+* Function : Cmd_SetI2cWrite4
+* Arthur: Venom
+* Purpose: CLI handler to burst-write 4 bytes (big-endian u32) via GPDMA1 Ch1 TX
+* parameter: unsigned argc, char *const argv[] -> void
+* memo: Usage: set i2c write4 <addr7> <reg> <u32_hex> (e.g. 0x20000500)
+**********************************************************************************/
+void Cmd_SetI2cWrite4(unsigned argc, char *const argv[]);
+
+/******************************************************************************
 * Function : Cmd_SetI2cSpeed
 * Arthur: Venom
 * Purpose: CLI handler to switch I2C2 Master SCL frequency (100, 400, or 1000 kHz)
