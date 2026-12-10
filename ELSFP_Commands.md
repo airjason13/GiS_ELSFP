@@ -37,7 +37,9 @@
 | `set msm lowpower <0或1>` | 1 要求低功耗；0 要求升功耗 |
 | `set msm fault <0或1>` | 設定／解除模擬 Fault 輸入，不清除 Safety 的故障鎖存 |
 | `get laser <lane> status` | 查詢指定 Lane 的要求設定、實際狀態與量測資料 |
-| `get thermal status` | 查詢 TEC1、TEC2 與 Module 溫度量測資料 |
+| `get tec temperature <1或2>` | 查詢指定 TEC 溫度量測值，單位 mdegC |
+| `get tec current <1或2>` | 查詢指定 TEC 電流量測值，單位 mA |
+| `get module temperature` | 查詢模組本體溫度量測值，單位 mdegC |
 | `get ddm status` | 查詢 DDM 的 Warning 與 Alarm bit map |
 | `set tec temperature <1或2> <mdegC>` | 發布指定 TEC 的溫度量測值，例如 `set tec temperature 1 80000` |
 | `set tec current <1或2> <mA>` | 發布指定 TEC 的電流量測值 |

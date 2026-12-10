@@ -17,39 +17,73 @@ static bool ThermalCmd_Available(const ThermalTelemetry_t *thermal, uint8_t flag
     return (thermal->available_mask & flag) != 0U;
 }
 
-void Cmd_GetThermalStatus(unsigned argc, char *const argv[])
+static bool ThermalCmd_ParseTecNumber(const char *text, uint8_t *index);
+
+static void ThermalCmd_PrintTecTemperature(const ThermalTelemetry_t *thermal, uint8_t index)
 {
-    (void)argc;
-    (void)argv;
-    SharedSnapshot_t snapshot;
-    if (!ThermalCmd_ReadSnapshot(&snapshot)) { return; }
-
-    const ThermalTelemetry_t *thermal = &snapshot.thermal;
-    for (uint8_t index = 0U; index < THERMAL_TEC_COUNT; ++index) {
-        const bool temp_available = ThermalCmd_Available(
-            thermal, THERMAL_AVAILABLE_TEC_TEMPERATURE(index));
-        const bool current_available = ThermalCmd_Available(
-            thermal, THERMAL_AVAILABLE_TEC_CURRENT(index));
-        debug_printf("[CMD] TEC%u: temp=", (unsigned)index + 1U);
-        if (temp_available) {
-            debug_printf("%" PRId32 " mdegC", thermal->tec_temperature_mdegC[index]);
-        } else {
-            debug_printf("--");
-        }
-        debug_printf(" current=");
-        if (current_available) {
-            debug_printf("%" PRId32 " mA", thermal->tec_current_mA[index]);
-        } else {
-            debug_printf("--");
-        }
-        debug_printf("\r\n");
+    debug_printf("[CMD] TEC%u temperature=", (unsigned)index + 1U);
+    if (ThermalCmd_Available(thermal, THERMAL_AVAILABLE_TEC_TEMPERATURE(index))) {
+        debug_printf("%" PRId32 " mdegC", thermal->tec_temperature_mdegC[index]);
+    } else {
+        debug_printf("--");
     }
+    debug_printf("\r\n");
+}
 
+static void ThermalCmd_PrintTecCurrent(const ThermalTelemetry_t *thermal, uint8_t index)
+{
+    debug_printf("[CMD] TEC%u current=", (unsigned)index + 1U);
+    if (ThermalCmd_Available(thermal, THERMAL_AVAILABLE_TEC_CURRENT(index))) {
+        debug_printf("%" PRId32 " mA", thermal->tec_current_mA[index]);
+    } else {
+        debug_printf("--");
+    }
+    debug_printf("\r\n");
+}
+
+static void ThermalCmd_PrintModuleTemperature(const ThermalTelemetry_t *thermal)
+{
     if (ThermalCmd_Available(thermal, THERMAL_AVAILABLE_MODULE_TEMPERATURE)) {
         debug_printf("[CMD] Module temperature=%" PRId32 " mdegC\r\n",
                      thermal->module_temperature_mdegC);
     } else {
         debug_printf("[CMD] Module temperature=--\r\n");
+    }
+}
+
+void Cmd_GetTecTemperature(unsigned argc, char *const argv[])
+{
+    uint8_t index;
+    if (argc != 1U || !ThermalCmd_ParseTecNumber(argv[0], &index)) {
+        debug_printf("[CMD] TEC number must be 1 or 2\r\n");
+        return;
+    }
+    SharedSnapshot_t snapshot;
+    if (ThermalCmd_ReadSnapshot(&snapshot)) {
+        ThermalCmd_PrintTecTemperature(&snapshot.thermal, index);
+    }
+}
+
+void Cmd_GetTecCurrent(unsigned argc, char *const argv[])
+{
+    uint8_t index;
+    if (argc != 1U || !ThermalCmd_ParseTecNumber(argv[0], &index)) {
+        debug_printf("[CMD] TEC number must be 1 or 2\r\n");
+        return;
+    }
+    SharedSnapshot_t snapshot;
+    if (ThermalCmd_ReadSnapshot(&snapshot)) {
+        ThermalCmd_PrintTecCurrent(&snapshot.thermal, index);
+    }
+}
+
+void Cmd_GetModuleTemperature(unsigned argc, char *const argv[])
+{
+    (void)argc;
+    (void)argv;
+    SharedSnapshot_t snapshot;
+    if (ThermalCmd_ReadSnapshot(&snapshot)) {
+        ThermalCmd_PrintModuleTemperature(&snapshot.thermal);
     }
 }
 

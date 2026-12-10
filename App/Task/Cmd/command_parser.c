@@ -123,7 +123,9 @@ static const CmdEntry_t commands[] = {
     /* ==================== ELSFP Status ==================== */
 	{ "get", "elsfp", "status", 0U,     Cmd_GetElsfpStatus,  "",         "Show module, telemetry and faults" },
     /* ================== Thermal Telemetry ================== */
-    { "get", "thermal", "status", 0U, Cmd_GetThermalStatus, "", "Show TEC1, TEC2 and module temperature" },
+    { "get", "tec", "temperature", 1U, Cmd_GetTecTemperature, "<1|2>", "Read one TEC temperature" },
+    { "get", "tec", "current", 1U, Cmd_GetTecCurrent, "<1|2>", "Read one TEC current" },
+    { "get", "module", "temperature", 0U, Cmd_GetModuleTemperature, "", "Read module temperature" },
     { "get", "ddm", "status", 0U, Cmd_GetDdmStatus, "", "Show DDM alarm and warning bits" },
     { "set", "tec", "temperature", 2U, Cmd_SetTecTemperature, "<1|2> <mdegC>", "Publish one TEC temperature" },
     { "set", "tec", "current", 2U, Cmd_SetTecCurrent, "<1|2> <mA>", "Publish one TEC current" },
