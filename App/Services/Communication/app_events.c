@@ -16,6 +16,12 @@ static PlatformEventTarget_t target_handle(AppTaskId_t target)
 }
 bool AppEvents_Notify(AppTaskId_t target, uint32_t flags)
 { return PlatformEvent_Set(target_handle(target), flags) == PLATFORM_EVENT_OK; }
+
+bool AppEvents_IsCurrentTask(AppTaskId_t task)
+{
+    const osThreadId_t expected = (osThreadId_t)target_handle(task);
+    return expected != NULL && osThreadGetId() == expected;
+}
 uint32_t AppEvents_NotifyTargets(uint32_t targets, uint32_t flags)
 {
     uint32_t failed = targets;

@@ -61,27 +61,18 @@ void HostMgmtTask_Run(void *argument)
         /* 4. Read system shared snapshot and update CMIS 5.4 Shadow Memory */
         if (AppTask_ReadSnapshot(&ctx)) {
             /* Independent event notifications from sub-tasks */
-            if ((pending & HOST_EVT_FAULT) != 0U) {
-                debug_printf("[HOST] Safety sync: reported=%u fault=0x%08" PRIx32 "\r\n",
-                    (unsigned)ctx.snapshot.fault.reported, ctx.snapshot.fault.latched_bits);
-            }
-            if ((pending & HOST_EVT_STATUS) != 0U) {
-                debug_printf("[HOST] DDM sync: evaluated=%u alarm=0x%08" PRIx32
-                             " warning=0x%08" PRIx32 "\r\n",
-                    (unsigned)ctx.snapshot.alarm.evaluated, ctx.snapshot.alarm.alarm_bits,
-                    ctx.snapshot.alarm.warning_bits);
-            }
-            if ((pending & APP_EVT_MSM_STATE) != 0U) {
+            if ((pending & MSM_EVT_CHANGED) != 0U) {
                 debug_printf("[HOST] MSM sync: state=%" PRIu32 "\r\n",
                     ctx.snapshot.module.state);
             }
 
             /* --- Map SharedData into CMIS 5.4 Shadow Window --- */
 
-            /* (A) Module Temperature from TEC Telemetry (0x0E-0x0F) */
+            /* (A) Module temperature from the dedicated module sensor (0x0E-0x0F). */
             float temp_c = 25.0f;
-            if (ctx.snapshot.tec.measurement_available) {
-                temp_c = (float)ctx.snapshot.tec.temperature_mdegC / 1000.0f;
+            if ((ctx.snapshot.thermal.available_mask &
+                 THERMAL_AVAILABLE_MODULE_TEMPERATURE) != 0U) {
+                temp_c = (float)ctx.snapshot.thermal.module_temperature_mdegC / 1000.0f;
             }
 
             /* (B) Module Supply Voltage (0x10-0x11, nominal 3.3V) */
@@ -136,7 +127,7 @@ void HostMgmtTask_Run(void *argument)
             }
 
             /* Synchronize Temperature Alarm Flag in Lower Page Byte 8 (Bit 2) */
-            if (temp_c >= 50.0f || (ctx.snapshot.alarm.evaluated && ctx.snapshot.alarm.alarm_bits != 0U)) {
+            if (temp_c >= 50.0f || ctx.snapshot.alarm.alarm_bits != 0U) {
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_TEMP_ALARM, true);
             } else {
                 cmis_regmap_set_interrupt(CMIS_INT_FLAG_TEMP_ALARM, false);

@@ -20,8 +20,9 @@
  */
 typedef enum {
     /* 0x000F (bits 0..3): System broadcast & safety fault */
-    APP_EVT_BIT_MSM_STATE = 0,
-    HOST_EVT_BIT_FAULT,
+    MSM_EVT_BIT_STATE_CHANGED = 0,
+    SAFETY_EVT_BIT_FAULT,
+    DDM_EVT_BIT_ALARM,
     APP_EVT_BIT_SYS_END,
 
     /* 0x00F0 (bits 4..7): Queue wakeup doorbells (paired with app_msg.c) */
@@ -36,9 +37,8 @@ typedef enum {
     HOST_EVT_BIT_MODE_SWITCH,
     APP_EVT_BIT_BUS_END,
 
-    /* 0xF000 (bits 12..15): Telemetry / DDM / future subsystem status */
-    HOST_EVT_BIT_STATUS = 12,
-    APP_EVT_BIT_TELEM_END
+    /* 0xF000 (bits 12..15): Reserved for future telemetry events */
+    APP_EVT_BIT_TELEM_END = 12
 } AppEventBit_t;
 
 #if defined(__cplusplus)
@@ -57,26 +57,23 @@ APP_EVT_STATIC_ASSERT(APP_EVT_BIT_TELEM_END <= 31U, "CMSIS-RTOS2 bit 31 is reser
 #define APP_EVT_FLAG(bit)    (1UL << (uint32_t)(bit))
 
 /* Zone 0 (0x000F): System broadcast & safety */
-#define APP_EVT_MSM_STATE    APP_EVT_FLAG(APP_EVT_BIT_MSM_STATE)
-#define HOST_EVT_FAULT       APP_EVT_FLAG(HOST_EVT_BIT_FAULT)
-#define APP_EVT_FAULT        HOST_EVT_FAULT /* Semantic alias for cross-task safety fault */
+#define MSM_EVT_CHANGED      APP_EVT_FLAG(MSM_EVT_BIT_STATE_CHANGED)  /* MSM -> subscribed tasks (broadcast) */
+#define SAFETY_EVT_FAULT     APP_EVT_FLAG(SAFETY_EVT_BIT_FAULT)     /* Safety -> MSM */
+#define DDM_EVT_ALARM        APP_EVT_FLAG(DDM_EVT_BIT_ALARM)        /* SupervisionDDM -> Safety */
 
 /* Zone 1 (0x00F0): Queue wakeup doorbells */
-#define HOST_EVT_CMD         APP_EVT_FLAG(HOST_EVT_BIT_CMD)
-#define HOST_EVT_RESULT      APP_EVT_FLAG(HOST_EVT_BIT_RESULT)
-#define MSM_EVT_INPUT        APP_EVT_FLAG(MSM_EVT_BIT_INPUT)
-#define APP_EVT_COMMAND      APP_EVT_FLAG(APP_EVT_BIT_COMMAND)
+#define HOST_EVT_CMD         APP_EVT_FLAG(HOST_EVT_BIT_CMD)         /* Command requester -> HostMgmt */
+#define HOST_EVT_RESULT      APP_EVT_FLAG(HOST_EVT_BIT_RESULT)      /* Worker task -> HostMgmt */
+#define MSM_EVT_INPUT        APP_EVT_FLAG(MSM_EVT_BIT_INPUT)        /* Command requester -> MSM */
+#define APP_EVT_COMMAND      APP_EVT_FLAG(APP_EVT_BIT_COMMAND)      /* HostMgmt -> worker task */
 
 /* Zone 2 (0x0F00): External I2C/I3C bus & handover */
-#define HOST_EVT_BUS_WRITE   APP_EVT_FLAG(HOST_EVT_BIT_BUS_WRITE)
-#define HOST_EVT_MODE_SWITCH APP_EVT_FLAG(HOST_EVT_BIT_MODE_SWITCH)
-
-/* Zone 3 (0xF000): Telemetry / DDM status */
-#define HOST_EVT_STATUS      APP_EVT_FLAG(HOST_EVT_BIT_STATUS)
+#define HOST_EVT_BUS_WRITE   APP_EVT_FLAG(HOST_EVT_BIT_BUS_WRITE)   /* I2C/I3C ISR -> HostMgmt */
+#define HOST_EVT_MODE_SWITCH APP_EVT_FLAG(HOST_EVT_BIT_MODE_SWITCH) /* Bus mode switch -> HostMgmt */
 
 /* Composite event masks */
-#define HOST_EVT_ALL (HOST_EVT_CMD | HOST_EVT_RESULT | HOST_EVT_STATUS | HOST_EVT_FAULT | APP_EVT_MSM_STATE | HOST_EVT_BUS_WRITE | HOST_EVT_MODE_SWITCH)
-#define MSM_EVT_ALL  (APP_EVT_MSM_STATE | MSM_EVT_INPUT | HOST_EVT_FAULT)
+#define HOST_EVT_ALL (HOST_EVT_CMD | HOST_EVT_RESULT | MSM_EVT_CHANGED | HOST_EVT_BUS_WRITE | HOST_EVT_MODE_SWITCH) /* HostMgmt wait mask */
+#define MSM_EVT_ALL  (MSM_EVT_CHANGED | MSM_EVT_INPUT | SAFETY_EVT_FAULT) /* MSM wait mask */
 
 #define APP_TASK_BIT(id)     (1UL << (id))
 #define APP_OTHER_TASKS(id)  (((1UL << APP_TASK_COUNT) - 1UL) & ~APP_TASK_BIT(id))
@@ -89,6 +86,8 @@ APP_EVT_STATIC_ASSERT(APP_EVT_BIT_TELEM_END <= 31U, "CMSIS-RTOS2 bit 31 is reser
 * memo: ISR-safe when scheduler has started (osKernelRunning / osKernelLocked)
 **********************************************************************************/
 bool AppEvents_Notify(AppTaskId_t target, uint32_t flags);
+/* True only when called by the specified application task. */
+bool AppEvents_IsCurrentTask(AppTaskId_t task);
 
 /******************************************************************************
 * Function : AppEvents_NotifyTargets

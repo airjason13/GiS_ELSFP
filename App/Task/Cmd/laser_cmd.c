@@ -36,7 +36,7 @@ static bool ParseLanes(const char *text, uint8_t *mask)
 void LaserCmd_PrintLane(uint8_t lane, const LaserLaneData_t *data)
 {
     const LaserRequest_t *c=&data->requested;
-    debug_printf("[CMD] Laser Lane %u requested (hardware not applied):\r\n",(unsigned)lane+1U);
+    debug_printf("[CMD] Laser Lane %u:\r\n",(unsigned)lane+1U);
     debug_printf("  enable=%u\r\n",(unsigned)c->enable);
     debug_printf("  bias=%" PRId32 " uA\r\n",c->bias_uA);
     debug_printf("  power=%" PRId32 " uW\r\n",c->power_uW);

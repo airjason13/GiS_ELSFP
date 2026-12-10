@@ -4,15 +4,9 @@
 #include <inttypes.h>
 #include <stddef.h>
 
-bool SharedDataService_PublishTec(int32_t temperature_mdegC, int32_t current_mA,
-                                  bool measurement_available)
+bool SharedDataService_PublishThermal(const ThermalTelemetry_t *sample)
 {
-    const TecTelemetry_t sample = {
-        .temperature_mdegC = temperature_mdegC,
-        .current_mA = current_mA,
-        .measurement_available = measurement_available
-    };
-    return SharedData_UpdateTec(&sample);
+    return SharedData_UpdateThermal(sample);
 }
 
 bool SharedDataService_PrintSnapshot(void)
@@ -22,13 +16,8 @@ bool SharedDataService_PrintSnapshot(void)
         return false; /* Never consume an unsuccessful read. */
     }
     /* Snapshot copy is complete; logging happens WITHOUT the shared mutex. */
-    if (!snapshot.tec.measurement_available) {
-        return debug_printf("[Shared] TEC measurement unavailable\r\n") >= 0;
-    }
-    return debug_printf("[Shared] rev=%" PRIu32 " temp=%" PRId32
-                        " mdegC current=%" PRId32 " mA\r\n",
-                        snapshot.revision, snapshot.tec.temperature_mdegC,
-                        snapshot.tec.current_mA) >= 0;
+    return debug_printf("[Shared] rev=%" PRIu32 " thermal_available=0x%02X\r\n",
+                        snapshot.revision, (unsigned)snapshot.thermal.available_mask) >= 0;
 }
 
 bool SharedDataService_PublishFaults(uint32_t *pending_bits, uint32_t new_bits)

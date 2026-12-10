@@ -5,6 +5,7 @@
 
 #define LASER_LANE_COUNT 8U
 #define LASER_LANE_ALL 0xFFU
+#define THERMAL_TEC_COUNT 2U
 
 /* Internal normalized commands, not CMIS wire opcodes. */
 typedef enum {
@@ -17,7 +18,11 @@ typedef enum {
     APP_CMD_LASER_ENABLE  = 0x7010,
     APP_CMD_LASER_BIAS    = 0x7011,
     APP_CMD_LASER_POWER   = 0x7012,
-    APP_CMD_LASER_APC     = 0x7013
+    APP_CMD_LASER_APC     = 0x7013,
+
+    APP_CMD_TEC_TEMPERATURE       = 0x7020,
+    APP_CMD_TEC_CURRENT           = 0x7021,
+    APP_CMD_MODULE_TEMPERATURE    = 0x7022
 } AppOpcode_t;
 /* STORED means configuration saved only, not hardware completion. */
 enum { APP_RESULT_STORED      =  1,
@@ -45,6 +50,7 @@ typedef struct {
     uint8_t offset;
     uint8_t length;
     uint8_t lane_mask; /* Bit 0 = Lane 1; laser requests must be nonzero. */
+    uint8_t target_index; /* Worker-specific index; Thermal uses zero-based TEC index. */
     uint8_t data[HOST_CMD_PAYLOAD_MAX];
 } HostCmdMsg_t;
 
@@ -57,7 +63,8 @@ typedef struct {
 
 typedef struct {
     MsgHeader_t header;
-    int32_t target_mdegC;
+    int32_t target;
+    uint8_t tec_index; /* Zero-based TEC controller index for TEC commands. */
 } TecMsg_t;
 
 typedef struct {

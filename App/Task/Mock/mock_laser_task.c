@@ -196,7 +196,7 @@ void LaserTask_Run(void *argument)
         AppTask_PublishStatus(&ctx, APP_TASK_LASER);
 
         /* 20ms physics update period */
-        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE | APP_EVT_COMMAND, 20U);
+        AppTask_WaitEvents(&ctx, MSM_EVT_CHANGED | APP_EVT_COMMAND, 20U);
     }
 }
 

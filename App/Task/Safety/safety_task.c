@@ -1,38 +1,110 @@
 #include "safety_task.h"
 #include "global_def.h"
 
-static uint32_t Safety_ProtectAndGetFaults(const SharedSnapshot_t *snapshot)
+typedef struct {
+    AppTaskRuntime_t runtime;
+    uint32_t pending_fault_bits;
+    uint32_t notify_targets;
+    uint32_t recovery_started_tick;
+    bool recovery_timer_active;
+} SafetyTaskContext_t;
+
+/* Safety policy: warnings remain reportable only; alarm bits become
+ * candidate fault bits. Replace this mapping when the final fault map exists. */
+static uint32_t Safety_GetCriticalFaults(const SharedSnapshot_t *snapshot)
 {
-    (void)snapshot;
-    /* TODO: evaluate interlocks and real protection limits; execute required
-     * hardware shutdown BEFORE returning newly detected fault bits.
-     * No hardware protection is implemented by this placeholder. */
-    return 0U;
+    return snapshot->alarm.alarm_bits;
+}
+
+static void Safety_CancelRecoveryTimer(SafetyTaskContext_t *ctx)
+{
+    ctx->recovery_timer_active = false;
+}
+
+static void Safety_DetectFaults(SafetyTaskContext_t *ctx)
+{
+    if (!AppTask_ReadSnapshot(&ctx->runtime)) { return; }
+
+    const uint32_t candidates = Safety_GetCriticalFaults(&ctx->runtime.snapshot);
+    if (candidates != 0U) {
+        /* Any recurring alarm cancels a pending automatic recovery. */
+        Safety_CancelRecoveryTimer(ctx);
+    }
+    ctx->pending_fault_bits |= candidates & ~ctx->runtime.snapshot.fault.latched_bits;
+}
+
+static void Safety_PublishFaults(SafetyTaskContext_t *ctx)
+{
+    if (ctx->pending_fault_bits == 0U) { return; }
+
+    /* TODO: apply required hardware protection before latching the fault. */
+    if (!SharedData_LatchFault(ctx->pending_fault_bits)) {
+        ++ctx->runtime.status.failures;
+        return;
+    }
+
+    ctx->pending_fault_bits = 0U;
+    /* Safety owns fault publication and immediately wakes MSM. */
+    ctx->notify_targets |= APP_TASK_BIT(APP_TASK_MSM);
+}
+
+static void Safety_ClearRecoveredFaults(SafetyTaskContext_t *ctx)
+{
+    const SharedSnapshot_t *snapshot = &ctx->runtime.snapshot;
+    const uint32_t active = Safety_GetCriticalFaults(snapshot);
+    const uint32_t latched = snapshot->fault.latched_bits;
+
+    if (latched == 0U || active != 0U || ctx->pending_fault_bits != 0U) {
+        Safety_CancelRecoveryTimer(ctx);
+        return;
+    }
+
+    const uint32_t now_tick = osKernelGetTickCount();
+    if (!ctx->recovery_timer_active) {
+        ctx->recovery_started_tick = now_tick;
+        ctx->recovery_timer_active = true;
+        debug_printf("[SAFETY] recovery started\r\n");
+        return;
+    }
+
+    const uint32_t stable_ticks =
+        (SAFETY_FAULT_CLEAR_STABLE_MS * osKernelGetTickFreq()) / 1000U;
+    if ((uint32_t)(now_tick - ctx->recovery_started_tick) < stable_ticks) {
+        return;
+    }
+
+    /* Clear only after every critical alarm has remained absent for the
+     * stability interval. Safety remains the sole owner of this operation. */
+    if (!SharedData_ClearFault(latched)) {
+        ++ctx->runtime.status.failures;
+        return;
+    }
+
+    debug_printf("[SAFETY] fault auto-cleared bits=0x%08" PRIX32 "\r\n", latched);
+    Safety_CancelRecoveryTimer(ctx);
+    /* Wake MSM so ModuleFault can begin its recovery sequence. */
+    ctx->notify_targets |= APP_TASK_BIT(APP_TASK_MSM);
+}
+
+static void Safety_NotifyMsm(SafetyTaskContext_t *ctx)
+{
+    if (ctx->notify_targets == 0U) { return; }
+
+    ctx->notify_targets = AppEvents_NotifyTargets(ctx->notify_targets, SAFETY_EVT_FAULT);
+    if (ctx->notify_targets != 0U) { ++ctx->runtime.status.failures; }
 }
 
 void SafetyTask_Run(void *argument)
 {
     (void)argument;
-    static AppTaskRuntime_t ctx;
-    uint32_t pending_faults=0U, pending_targets=0U;
+    static SafetyTaskContext_t ctx;
     for (;;) {
-        if (AppTask_ReadSnapshot(&ctx)) {
-            pending_faults |= Safety_ProtectAndGetFaults(&ctx.snapshot) &
-                              ~ctx.snapshot.fault.latched_bits;
-            /* TODO: real protection must execute BEFORE sharing/notification.
-             * TODO: populate pending_faults from actual protection checks. */
-        }
-        if (pending_faults != 0U) {
-            if (SharedData_LatchFault(pending_faults)) {
-                pending_faults=0U;
-                pending_targets |= APP_TASK_BIT(APP_TASK_HOST) | APP_TASK_BIT(APP_TASK_MSM);
-            } else { ++ctx.status.failures; }
-        }
-        if (pending_targets != 0U) {
-            pending_targets=AppEvents_NotifyTargets(pending_targets, HOST_EVT_FAULT);
-            if (pending_targets != 0U) { ++ctx.status.failures; }
-        }
-        AppTask_PublishStatus(&ctx, APP_TASK_SAFETY);
-        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 10U);
+        Safety_DetectFaults(&ctx);
+        Safety_PublishFaults(&ctx);
+        Safety_ClearRecoveredFaults(&ctx);
+        Safety_NotifyMsm(&ctx);
+
+        AppTask_PublishStatus(&ctx.runtime, APP_TASK_SAFETY);
+        AppTask_WaitEvents(&ctx.runtime, MSM_EVT_CHANGED | DDM_EVT_ALARM, 10U);
     }
 }

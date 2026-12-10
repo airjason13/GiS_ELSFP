@@ -3,6 +3,7 @@
 #include "elsfp_all_cmd.h"
 #include "msm_cmd.h"
 #include "laser_cmd.h"
+#include "thermal_cmd.h"
 #include "i2c_cmd.h"
 #include "platform_log.h"
 #include "bsp_bank_swap.h"
@@ -131,6 +132,14 @@ static const CmdEntry_t commands[] = {
     /* Verb   Target   Field     Values  Handler             Value help  Description */
     /* ==================== ELSFP Status ==================== */
 	{ "get", "elsfp", "status", 0U,     Cmd_GetElsfpStatus,  "",         "Show module, telemetry and faults" },
+    /* ================== Thermal Telemetry ================== */
+    { "get", "tec", "temperature", 1U, Cmd_GetTecTemperature, "<1|2>", "Read one TEC temperature" },
+    { "get", "tec", "current", 1U, Cmd_GetTecCurrent, "<1|2>", "Read one TEC current" },
+    { "get", "module", "temperature", 0U, Cmd_GetModuleTemperature, "", "Read module temperature" },
+    { "get", "ddm", "status", 0U, Cmd_GetDdmStatus, "", "Show DDM alarm and warning bits" },
+    { "set", "tec", "temperature", 2U, Cmd_SetTecTemperature, "<1|2> <mdegC>", "Publish one TEC temperature" },
+    { "set", "tec", "current", 2U, Cmd_SetTecCurrent, "<1|2> <mA>", "Publish one TEC current" },
+    { "set", "module", "temperature", 1U, Cmd_SetModuleTemperature, "<mdegC>", "Publish module temperature" },
     /* ===================== MSM Control ==================== */
 	{ "get", "msm",   "status", 0U,     Cmd_GetMsmStatus,    "",         "Show current module state" },
     { "get", "msm", "reset", 0U, Cmd_GetMsmReset, "", "Show software reset signal" },

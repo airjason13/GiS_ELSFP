@@ -46,7 +46,7 @@ void AppTask_WaitEvents(AppTaskRuntime_t *ctx, uint32_t mask, uint32_t timeout_m
     PlatformEventStatus_t result = PlatformEvent_Wait(mask, timeout_ms, &ctx->events);
     if (result == PLATFORM_EVENT_OK) {
         ctx->status.last_events = ctx->events;
-        ctx->module_event_pending |= (ctx->events & APP_EVT_MSM_STATE) != 0U;
+        ctx->module_event_pending |= (ctx->events & MSM_EVT_CHANGED) != 0U;
     }
     else if (result != PLATFORM_EVENT_TIMEOUT) {
         ++ctx->status.failures;
