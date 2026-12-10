@@ -116,6 +116,25 @@ bool SharedData_SetLaserRequestedEnable(uint8_t lane_mask, bool enable)
     return PlatformMutex_Unlock(shared_mutex);
 }
 
+bool SharedData_SetLaserActualEnable(uint8_t lane_mask, bool enable)
+{
+    if (!SharedData_RequireOwner(APP_TASK_LASER) || lane_mask == 0U ||
+        !PlatformMutex_Lock(shared_mutex, SHARED_LOCK_TIMEOUT_MS)) {
+        return false;
+    }
+
+    for (unsigned lane = 0U; lane < LASER_LANE_COUNT; ++lane) {
+        if ((lane_mask & (1U << lane)) != 0U) {
+            shared.laser[lane].actual.enabled = enable;
+            shared.laser[lane].actual.apc_active = enable;
+            shared.laser[lane].actual.confirmed = true;
+        }
+    }
+
+    ++shared.revision;
+    return PlatformMutex_Unlock(shared_mutex);
+}
+
 bool SharedData_SetLaserRequestedBias(uint8_t lane_mask, int32_t bias_uA)
 {
     if (!SharedData_RequireOwner(APP_TASK_LASER) || lane_mask == 0U || bias_uA < 0 ||

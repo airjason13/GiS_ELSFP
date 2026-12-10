@@ -3,6 +3,7 @@
 #include "elsfp_all_cmd.h"
 #include "msm_cmd.h"
 #include "laser_cmd.h"
+#include "thermal_cmd.h"
 #include "platform_log.h"
 #include "bsp_bank_swap.h"
 #include "bsp_mode_switch.h"

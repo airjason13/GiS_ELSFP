@@ -78,10 +78,11 @@ void HostMgmtTask_Run(void *argument)
 
             /* --- Map SharedData into CMIS 5.4 Shadow Window --- */
 
-            /* (A) Module Temperature from TEC Telemetry (0x0E-0x0F) */
+            /* (A) Module temperature from the dedicated module sensor (0x0E-0x0F). */
             float temp_c = 25.0f;
-            if (ctx.snapshot.tec.measurement_available) {
-                temp_c = (float)ctx.snapshot.tec.temperature_mdegC / 1000.0f;
+            if ((ctx.snapshot.thermal.available_mask &
+                 THERMAL_AVAILABLE_MODULE_TEMPERATURE) != 0U) {
+                temp_c = (float)ctx.snapshot.thermal.module_temperature_mdegC / 1000.0f;
             }
 
             /* (B) Module Supply Voltage (0x10-0x11, nominal 3.3V) */
