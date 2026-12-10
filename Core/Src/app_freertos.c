@@ -23,6 +23,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "platform_log.h"
+#include "platform_i2c.h"
 #include "shared_data.h"
 #include "app_msg_types.h"
 #include "cmd_task.h"
@@ -163,6 +164,11 @@ void MX_FREERTOS_Init(void) {
     Error_Handler();
   }
   if (!SharedData_Init())
+  {
+    Error_Handler();
+  }
+  /* Initialize I2C2 Master (Option A: PB10 SCL / PB12 SDA @ 400 kHz, GPDMA1 Ch1/Ch2 + Mutex) */
+  if (!i2c_init(I2C_SPEED_400KHZ))
   {
     Error_Handler();
   }

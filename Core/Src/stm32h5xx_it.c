@@ -23,6 +23,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "platform_uart_irq.h"
+#include "platform_i2c.h"
 #include "bsp_i3c_gpdma.h"
 #include "bsp_i2c_slave.h"
 /* USER CODE END Includes */
@@ -254,6 +255,54 @@ void I2C1_ER_IRQHandler(void)
 void GPDMA1_Channel0_IRQHandler(void)
 {
   bsp_i3c_gpdma_tx_dma_irq_handler();
+}
+
+/******************************************************************************
+* Function : I2C2_EV_IRQHandler
+* Arthur: Venom
+* Purpose: Handle I2C2 Master Event interrupt and dispatch to platform_i2c2_ev_irq_handler
+* parameter: void -> void
+* memo: Option A I2C2 Master (PB10/PB12) for Laser Driver and TEC devices
+**********************************************************************************/
+void I2C2_EV_IRQHandler(void)
+{
+  platform_i2c2_ev_irq_handler();
+}
+
+/******************************************************************************
+* Function : I2C2_ER_IRQHandler
+* Arthur: Venom
+* Purpose: Handle I2C2 Master Error interrupt and dispatch to platform_i2c2_er_irq_handler
+* parameter: void -> void
+* memo: Option A I2C2 Master (PB10/PB12) error handling
+**********************************************************************************/
+void I2C2_ER_IRQHandler(void)
+{
+  platform_i2c2_er_irq_handler();
+}
+
+/******************************************************************************
+* Function : GPDMA1_Channel1_IRQHandler
+* Arthur: Venom
+* Purpose: Handle GPDMA1 Channel 1 interrupt for I2C2 Master TX DMA
+* parameter: void -> void
+* memo: Request GPDMA1_REQUEST_I2C2_TX (16)
+**********************************************************************************/
+void GPDMA1_Channel1_IRQHandler(void)
+{
+  platform_i2c2_tx_dma_irq_handler();
+}
+
+/******************************************************************************
+* Function : GPDMA1_Channel2_IRQHandler
+* Arthur: Venom
+* Purpose: Handle GPDMA1 Channel 2 interrupt for I2C2 Master RX DMA
+* parameter: void -> void
+* memo: Request GPDMA1_REQUEST_I2C2_RX (15)
+**********************************************************************************/
+void GPDMA1_Channel2_IRQHandler(void)
+{
+  platform_i2c2_rx_dma_irq_handler();
 }
 
 /* USER CODE END 1 */

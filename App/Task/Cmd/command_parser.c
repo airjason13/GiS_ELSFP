@@ -3,6 +3,7 @@
 #include "elsfp_all_cmd.h"
 #include "msm_cmd.h"
 #include "laser_cmd.h"
+#include "i2c_cmd.h"
 #include "platform_log.h"
 #include "bsp_bank_swap.h"
 #include "bsp_mode_switch.h"
@@ -114,6 +115,14 @@ static const CmdEntry_t commands[] = {
     { "get", "clock", "status", 0U, Cmd_GetClockStatus, "", "Show SYSCLK, HCLK, and PCLK frequencies" },
     { "get", "i3c", "status", 0U, Cmd_GetI3cStatus, "", "Show MIPI I3C/I2C dynamic address and bus status" },
     { "set", "bus", "mode", 1U, Cmd_SetBusMode, "<i3c|i2c>", "Switch PB6/PB7 bus mode (I3C or I2C)" },
+
+    /* ==================== I2C2 Master (Laser Driver / TEC) ==================== */
+    { "get", "i2c", "status", 0U, Cmd_GetI2cStatus, "", "Show I2C2 Master (PB10/PB12) status and counters" },
+    { "get", "i2c", "scan", 0U, Cmd_GetI2cScan, "", "Scan 7-bit I2C addresses (0x08..0x77) on I2C2" },
+    { "get", "i2c", "read", 3U, Cmd_GetI2cRead, "<addr> <reg> <len>", "Read 1..32 bytes from I2C2 slave register" },
+    { "set", "i2c", "write", 3U, Cmd_SetI2cWrite, "<addr> <reg> <val>", "Write 1 byte to I2C2 slave register" },
+    { "set", "i2c", "speed", 1U, Cmd_SetI2cSpeed, "<100|400|1000>", "Set I2C2 Master SCL speed in kHz" },
+    { "set", "i2c", "recover", 0U, Cmd_SetI2cRecover, "", "Execute 9-clock GPIO Bus Recovery on PB10/PB12" },
 
     /* ==================== CMIS 5.4 Diagnostic ==================== */
     { "get", "cmis", "telemetry", 0U, Cmd_GetCmisTelemetry, "", "Show CMIS 5.4 live telemetry and laser channels" },
