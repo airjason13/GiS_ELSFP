@@ -23,12 +23,19 @@ static volatile bool s_switch_to_i3c_pending = false;
 * Arthur: Venom
 * Purpose: Wait briefly (up to 2ms) for PB6 (SCL) and PB7 (SDA) to both idle HIGH
 * parameter: void -> void
-* memo: Prevents mid-frame GPIO AF flipping during active bus clocks
+* memo: Prevents mid-frame GPIO AF flipping during active bus clocks; bounded loop
+*       guards against frozen HAL_GetTick() before osKernelStart() (BASEPRI masked)
 **********************************************************************************/
 static void bsp_wait_bus_free(void) {
     uint32_t start = HAL_GetTick();
+    /* Before osKernelStart(), MX_FREERTOS_Init() leaves BASEPRI masked at priority 5,
+     * which blocks TIM7 (priority 15) so HAL_GetTick() cannot advance. Keep a finite
+     * cycle guard so boot never hangs when PB6/PB7 are unplugged or held low by an
+     * unpowered host. */
+    uint32_t max_loops = SystemCoreClock / 2000U;
     while (((GPIOB->IDR & (GPIO_PIN_6 | GPIO_PIN_7)) != (GPIO_PIN_6 | GPIO_PIN_7)) &&
-           ((HAL_GetTick() - start) < 2U)) {
+           ((HAL_GetTick() - start) < 2U) &&
+           (max_loops-- > 0U)) {
         __NOP();
     }
 }
