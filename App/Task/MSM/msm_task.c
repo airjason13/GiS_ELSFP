@@ -157,7 +157,7 @@ static void Msm_PublishState(MsmTaskContext_t *ctx)
 static void Msm_NotifyTasks(MsmTaskContext_t *ctx)
 {
     if (ctx->notify_pending == 0U) { return; }
-    ctx->notify_pending = AppEvents_NotifyTargets(ctx->notify_pending, APP_EVT_MSM_STATE);
+    ctx->notify_pending = AppEvents_NotifyTargets(ctx->notify_pending, MSM_EVT_CHANGED);
     if (ctx->notify_pending != 0U) { ++ctx->runtime.status.failures; }
 }
 

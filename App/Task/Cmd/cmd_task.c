@@ -141,6 +141,6 @@ void CmdTask_Run(void *argument)
         if (uart_ready) { UartReceive(); }
         AppTask_PublishStatus(&ctx, APP_TASK_CMD);
         /* Poll UART promptly; system status is printed only by command. */
-        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 10U);
+        AppTask_WaitEvents(&ctx, MSM_EVT_CHANGED, 10U);
     }
 }

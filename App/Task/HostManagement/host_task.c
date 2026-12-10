@@ -61,17 +61,7 @@ void HostMgmtTask_Run(void *argument)
         /* 4. Read system shared snapshot and update CMIS 5.4 Shadow Memory */
         if (AppTask_ReadSnapshot(&ctx)) {
             /* Independent event notifications from sub-tasks */
-            if ((pending & HOST_EVT_FAULT) != 0U) {
-                debug_printf("[HOST] Safety sync: reported=%u fault=0x%08" PRIx32 "\r\n",
-                    (unsigned)ctx.snapshot.fault.reported, ctx.snapshot.fault.latched_bits);
-            }
-            if ((pending & HOST_EVT_STATUS) != 0U) {
-                debug_printf("[HOST] DDM sync: alarm=0x%08" PRIx32
-                             " warning=0x%08" PRIx32 "\r\n",
-                    ctx.snapshot.alarm.alarm_bits,
-                    ctx.snapshot.alarm.warning_bits);
-            }
-            if ((pending & APP_EVT_MSM_STATE) != 0U) {
+            if ((pending & MSM_EVT_CHANGED) != 0U) {
                 debug_printf("[HOST] MSM sync: state=%" PRIu32 "\r\n",
                     ctx.snapshot.module.state);
             }

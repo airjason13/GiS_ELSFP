@@ -92,6 +92,6 @@ void ThermalTask_Run(void *argument)
         AppTask_PublishStatus(&ctx, APP_TASK_TEC);
 
         /* 50ms periodic sampling */
-        AppTask_WaitEvents(&ctx, APP_EVT_MSM_STATE, 50U);
+        AppTask_WaitEvents(&ctx, MSM_EVT_CHANGED, 50U);
     }
 }

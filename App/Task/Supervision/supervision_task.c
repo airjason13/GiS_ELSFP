@@ -103,7 +103,7 @@ static void Supervision_NotifySafety(SupervisionTaskContext_t *ctx)
     if (!ctx->safety_notify_pending) { return; }
 
     /* Safety decides whether the new alarm must become a latched fault. */
-    if (AppEvents_Notify(APP_TASK_SAFETY, SAFETY_EVT_ALARM)) {
+    if (AppEvents_Notify(APP_TASK_SAFETY, DDM_EVT_ALARM)) {
         ctx->safety_notify_pending = false;
     } else {
         ++ctx->runtime.status.failures;
@@ -119,6 +119,6 @@ void SupervisionTask_Run(void *argument)
         Supervision_NotifySafety(&ctx);
 
         AppTask_PublishStatus(&ctx.runtime, APP_TASK_DDM);
-        AppTask_WaitEvents(&ctx.runtime, APP_EVT_MSM_STATE, 500U);
+        AppTask_WaitEvents(&ctx.runtime, MSM_EVT_CHANGED, 500U);
     }
 }

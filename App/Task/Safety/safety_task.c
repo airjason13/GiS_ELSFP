@@ -90,7 +90,7 @@ static void Safety_NotifyMsm(SafetyTaskContext_t *ctx)
 {
     if (ctx->notify_targets == 0U) { return; }
 
-    ctx->notify_targets = AppEvents_NotifyTargets(ctx->notify_targets, MSM_EVT_FAULT);
+    ctx->notify_targets = AppEvents_NotifyTargets(ctx->notify_targets, SAFETY_EVT_FAULT);
     if (ctx->notify_targets != 0U) { ++ctx->runtime.status.failures; }
 }
 
@@ -105,6 +105,6 @@ void SafetyTask_Run(void *argument)
         Safety_NotifyMsm(&ctx);
 
         AppTask_PublishStatus(&ctx.runtime, APP_TASK_SAFETY);
-        AppTask_WaitEvents(&ctx.runtime, APP_EVT_MSM_STATE | SAFETY_EVT_ALARM, 10U);
+        AppTask_WaitEvents(&ctx.runtime, MSM_EVT_CHANGED | DDM_EVT_ALARM, 10U);
     }
 }
